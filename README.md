@@ -110,6 +110,11 @@ blood-browser eval --script "JSON.stringify([...document.querySelectorAll('a')]\
 `blood-browser agent --no-llm` (`/goto`, `/tree`, `/click`) or
 `blood-browser render --actions`, then record what you downloaded.
 
+`./rea asset sources` lists 54 pools — 19 for footage, 13 images, 12 music, 8
+effects, 2 voice — each with its licence and a `mode` (`server` read headlessly,
+`js` needs the interactive browser, `account` needs a login, `local` is
+generated).
+
 Every file must carry a licence, a source and (for CC BY) an author before it
 can enter a render; `rea asset check` fails otherwise, and `rea videomd --assets`
 lists the whole ledger in `video/material.md`.

@@ -16,7 +16,7 @@ from rea_lib import videomd as videomd_lib      # noqa: E402
 from rea_lib.survey import survey as run_survey  # noqa: E402
 from rea_lib.verify import compare as run_compare  # noqa: E402
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 def cmd_doctor(args) -> int:
@@ -105,13 +105,16 @@ def cmd_asset(args) -> int:
         kinds = [args.type] if args.type else list(assets_lib.SOURCES)
         q = args.intent or "waves"
         for kind in kinds:
-            print(f"{kind}:")
-            for name, url, licence in assets_lib.SOURCES[kind]:
-                where = url.replace("{q}", q.replace(" ", "+")) if url != "local" and url != "bloodsynth" else url
-                print(f"  {name:26s} {where}")
-                print(f"  {'':26s} {licence}")
-        print("\nBrowse with blood-browser, download the file, then record it with")
+            rows = assets_lib.SOURCES[kind]
+            print(f"{kind} ({len(rows)} pools):")
+            for row in rows:
+                url = row["url"]
+                where = url.replace("{q}", q.replace(" ", "+")) if "{q}" in url else url
+                print(f"  [{row['mode']:7s}] {row['name']:28s} {where}")
+                print(f"  {'':10s} {row['license']}")
+        print("\nBrowse with blood-browser, download the file, then record it:")
         print("  ./rea asset add FILE --kind music --license 'CC BY 4.0' --author '...' --source URL")
+        print("mode: server = headless eval · js = agent/render · account = login · local = generated")
         return 0
     if args.asset_command == "fetch":
         try:

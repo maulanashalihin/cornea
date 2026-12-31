@@ -83,7 +83,24 @@ else
   echo "   (official videomd CLI not installed; structural check only)"
 fi
 
-echo "6. assets and material"
+echo "6. source catalogue"
+python3 - "$root" <<'CHECK'
+import sys
+sys.path.insert(0, sys.argv[1])
+from rea_lib import assets
+allowed = {"server", "js", "account", "local"}
+total = 0
+for kind, rows in assets.SOURCES.items():
+    assert len(rows) >= 2, kind
+    for row in rows:
+        assert set(row) == {"name", "url", "license", "mode"}, row
+        assert row["mode"] in allowed, row
+        total += 1
+assert len(assets.SOURCES["footage"]) >= 15, len(assets.SOURCES["footage"])
+print("   catalogue ok:", total, "pools")
+CHECK
+
+echo "7. assets and material"
 mkdir -p "$work/assets"
 ffmpeg -hide_banner -v error -y -f lavfi -i "sine=frequency=220:duration=2" \
   -c:a pcm_s16le "$work/bed.wav"

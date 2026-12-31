@@ -88,8 +88,18 @@ Every file that enters a render is recorded with a licence and a source, or
    blood-browser render --url URL --actions '[{"wait_for":"selector"}]'
    ```
 
-   `Tools with a paywall or an account` (Freesound full downloads) are out of
-   scope: use the public preview or another pool.
+   Run `./rea asset sources --type footage|image|music|sfx` for the full
+   catalogue — 54 pools, each with its licence and a `mode`:
+
+   | mode | how blood-browser gets at it |
+   |---|---|
+   | `server` | results render server-side: `eval`/`links` read them headlessly |
+   | `js` | results need JavaScript: `agent --no-llm` or `render --actions` |
+   | `account` | a login or paid tier gates the download |
+   | `local` | nothing to browse; generated here |
+
+   Pools behind an account (Freesound full downloads, Uppbeat free tier) are out
+   of scope unless the user signs in: use the public preview or another pool.
 
    **Record every file before it touches a scene:**
 

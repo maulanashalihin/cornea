@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-31
+
+- Source catalogue grown from 9 to **54 pools**: 19 footage, 13 image, 12 music,
+  8 effects, 2 voice — Wikimedia Commons, Internet Archive, Prelinger, NASA,
+  ESA, USGS, DVIDS, US National Archives, Library of Congress, Pexels, Pixabay,
+  Coverr, Mixkit, Videvo, Mazwai, Vidsplay, Life of Vids, Vimeo CC, NOAA,
+  Unsplash, Rawpixel, StockSnap, Burst, Kaboompics, Life of Pix, FMA, Musopen,
+  Incompetech, Chosic, ccMixter, Jamendo, Bensound, Purple Planet, Uppbeat,
+  YouTube Audio Library, Openverse, Freesound, Zapsplat, BBC, bloodsynth.
+- Every pool now carries a `mode`: `server` (headless), `js` (interactive
+  browser), `account` (login or paid tier), `local` (generated).
+- `rea asset sources` prints the mode and the licence for each pool.
+- Tests assert the catalogue shape and that footage has at least 15 pools.
+
 ## 0.4.0 — 2026-12-31
 
 Browsing is blood-browser's job, full stop.
