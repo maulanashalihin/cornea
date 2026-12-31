@@ -1,0 +1,18 @@
+{
+  "schema": "rea-arteria.assets.1",
+  "entries": [
+    {
+      "file": "footage/example.mp4",
+      "kind": "footage",
+      "title": "Example shot",
+      "author": "Whoever made it",
+      "license": "CC BY 4.0",
+      "source": "https://example.com/the/item/page",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 1234567,
+      "added": "2026-01-01",
+      "shot": 3,
+      "probe": { "width": 1920, "height": 1080, "fps": 30, "duration": 4.5 }
+    }
+  ]
+}

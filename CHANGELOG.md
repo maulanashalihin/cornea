@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0 — 2026-12-31
+
+The skill is the product now: **recipes, not a CLI**.
+
+- **Removed** `rea` and `rea_lib`. Survey, plan, verify, videomd and the asset
+  ledger are now commands in `SKILL.md` you run directly with `ffmpeg`,
+  `arteria`, `blood-browser`, `jq` and the official `videomd` validator.
+- `SOURCES.md` carries the 54-pool catalogue (19 footage, 13 image, 12 music,
+  8 effects, 2 voice) with licences and modes (`server`, `js`, `account`,
+  `local`).
+- `templates/` holds `scene.json`, `assets.json`, the VIDEO.md card, timeline and
+  a shot file.
+- `examples/demo/run.sh` walks the whole loop with the same recipes: cuts at
+  1.2s and 2.4s, palettes, render, mean SSIM 0.9984, PSNR 41.31 dB, equal
+  durations.
+- The method call is now a judgement from the keyframe (a table in SKILL.md),
+  not a threshold in code.
+
+### Earlier
+
+
 ## 0.5.0 — 2026-12-31
 
 - Source catalogue grown from 9 to **54 pools**: 19 footage, 13 image, 12 music,

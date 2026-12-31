@@ -1,13 +1,6 @@
-# generated media and reports
+examples/demo/work/
 work/
 out/
-build/
-examples/demo/work/
-tests/work/
-
-# python
 __pycache__/
 *.pyc
-
-# os
 .DS_Store

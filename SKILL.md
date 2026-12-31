@@ -1,180 +1,222 @@
 ---
 name: rea-arteria
-description: Read a local video, rebuild it as an editable Arteria motion-graphics scene, find footage/music/effects with blood-browser, measure the result frame by frame, and hand the analysis on as a VIDEO.md package.
+description: Read a local video, rebuild it as an editable Arteria scene, find real footage/music/effects with blood-browser, measure the result frame by frame, and write a VIDEO.md package. Recipes only — no wrapper CLI.
 ---
 
 # rea-arteria
 
-One video in; a survey, a scene scaffold, licensed media, a measured MP4 and an
-open analysis package out. `ffmpeg` reads the source, [Arteria](https://github.com/regueiroangel/arteria)
-draws the remake, `blood-browser` finds real media where media is needed, and
-`rea verify` reports SSIM and PSNR for every frame.
+One video in; a measured remake and an open analysis out. The tools are the ones
+that already exist: `ffmpeg` reads and measures, [Arteria](https://github.com/regueiroangel/arteria)
+draws, [blood-browser](https://github.com/blooplabs-ai/blood-browser) browses,
+[`videomd`](https://github.com/videomd/videomd) checks the package.
 
-Original skill. It borrows the *shape* of rea-video's decompose loop and writes
-the open VIDEO.md format; the measurements are implemented here.
+There is no `rea` command. Every step below is a command you run and read.
 
 ## Use it when
 
-- A reference clip is flat motion graphics: colour fields, type, bars, charts,
+- The reference is flat motion graphics: colour fields, type, bars, charts,
   maps, simple shapes, hard cuts.
-- The deliverable must stay editable (timing, colours, copy), not pixels.
-- The film needs real footage, music or effects, with licences that can be
-  audited later.
+- The result must stay editable (timing, colour, copy), not be a pixel copy.
+- The film needs real footage, music or effects, with licences you can audit.
 - You need a number that says how close the remake is, per frame.
+
+Do not use it for live action, faces, textures, or anything that must match
+compressed source pixels. Draw what the scene *is*, not what the encoder left.
 
 ## Make it or fetch it
 
 | Asset | Rule |
 |---|---|
-| Graphics, charts, maps, type, UI | **Draw it** with Arteria. Data and typography are ours to build |
-| Footage, photos of real places/people | **Fetch it**, licensed. Never redraw a face with vector shapes |
+| Graphics, charts, maps, type, UI | **Draw it** with Arteria |
+| Footage, photos of real places/people | **Fetch it**, licensed. Never redraw a face |
 | Music beds | **Fetch it**: bloodsynth is a sound-design instrument, not a composer |
 | Sound effects, foley | **Generate** with bloodsynth when a build exists, else fetch CC0 |
 | Voice | Synthesise, and disclose it. Cloning a person needs consent |
 | Logos, brand marks | The real file or nothing |
 
-Every file that enters a render is recorded with a licence and a source, or
-`rea asset check` fails. No unlicensed grabs, ever.
+Every file that enters a render gets an entry in `assets/assets.json`; the audit
+below fails otherwise.
 
 ## The loop
 
-1. **Survey.** `./rea survey VIDEO -o work`. Read `survey.json`, open
-   `storyboard.html`. Per shot: times, keyframe, palette, motion, flat-block and
-   edge features, a **method hint** (`graphics` / `still` / `photo`), plus rhythm
-   (cuts per minute, median shot, pace). Cuts are proposals — check both sides.
+### 1. Read the source
 
-2. **Scaffold.** `./rea plan work -o plan`. `plan/scene.json` holds one Arteria
-   scene per shot with the reference still and the real duration; render it once
-   to prove the timeline. `plan/REBUILD.md` lists the order of work.
+```sh
+ffprobe -v error -select_streams v:0 \
+  -show_entries stream=width,height,r_frame_rate,nb_frames,codec_name,pix_fmt \
+  -show_entries format=duration -of default=noprint_wrappers=1 SOURCE.mp4
+```
 
-3. **Find what must be real.** For every `photo` shot decide: footage, still,
-   or change the shot. Browsing is **blood-browser's job** — `rea` only records
-   what you bring back.
+Cuts (scene score above 0.30; raise it for flashes, lower it for dissolves):
 
-   **Wikimedia Commons** (video, images, audio) renders server-side:
+```sh
+ffmpeg -hide_banner -nostats -i SOURCE.mp4 -an \
+  -vf "scale=320:-2,select='gt(scene,0.3)',metadata=print:file=-" -f null - 2>&1 \
+  | grep -E "pts_time|scene_score" | paste - - \
+  | sed -E 's/.*pts_time:([0-9.]+).*scene_score=([0-9.]+).*/\1 \2/'
+```
 
-   ```sh
-   blood-browser eval --wait-for 'a[href*="/wiki/File:"]' \
-     --script "JSON.stringify([...document.querySelectorAll('a')]\
-       .map(a=>a.href).filter(h=>h.includes('/wiki/File:')).slice(0,10))" \
-     "https://commons.wikimedia.org/w/index.php?search=filetype%3Avideo+jakarta+traffic&title=Special%3ASearch&ns6=1"
-   ```
+How much the picture moves, per shot (mean change, 0..1):
 
-   Commons sometimes returns `[]` while the page is still settling: run it again,
-   or open the page with `render` and look.
+```sh
+ffmpeg -hide_banner -nostats -ss START -t DUR -i SOURCE.mp4 -an \
+  -vf "scale=320:-2,select='gte(scene,0)',metadata=print:file=-" -f null - 2>&1 \
+  | grep -o "scene_score=[0-9.]*" | cut -d= -f2 \
+  | awk '{s+=$1; n++; if ($1 > 0.001) m++} END {printf "mean %.4f, %d of %d frames change\n", s/n, m, n}'
+```
 
-   Read the licence off the file page, then take the original through the
-   server-side redirect (works for `.webm`, `.ogv`, `.ogg`, images):
+A keyframe and its palette (16 sampled colours, ranked):
 
-   ```sh
-   blood-browser eval --script "JSON.stringify({t:document.title,x:(document.body.innerText||'').slice(0,3000)})" \
-     "https://commons.wikimedia.org/wiki/File:NAME.webm"
-   curl -L -o name.webm "https://commons.wikimedia.org/wiki/Special:Redirect/file/NAME.webm"
-   ```
+```sh
+ffmpeg -v error -y -ss 1.60 -i SOURCE.mp4 -frames:v 1 -vf scale=640:-2 work/shot-01.png
+ffmpeg -v error -ss 1.60 -i SOURCE.mp4 -frames:v 1 -vf scale=4:4 \
+  -f rawvideo -pix_fmt rgb24 - | xxd -p -c 3 | sort | uniq -c | sort -rn
+```
 
-   **Free Music Archive** for beds:
+**Look at the keyframe.** The method call is yours, not a threshold's:
 
-   ```sh
-   blood-browser eval --script "JSON.stringify([...document.querySelectorAll('a')]\
-     .map(a=>a.href).filter(h=>/\/music\/[^/]+\/[^/]+\/[^/]+\/?$/.test(h)).slice(0,10))" \
-     "https://freemusicarchive.org/search?quicksearch=dark+tension"
-   ```
+| What you see | Call it | Route |
+|---|---|---|
+| Flat fields, few colours, crisp edges, text | `code_render` | draw with Arteria |
+| The frame does not change | `static_hold` | one image, held |
+| Gradients, noise, skin, depth of field, camera blur | `live_action` | needs footage or a full-frame image |
+| A rectangle of perfectly stable pixels inside a moving frame | screen capture | real recording, not a drawing |
 
-   `Pixabay`, `Freesound` and `Pexels` build their results in JavaScript. Drive
-   them with the interactive browser, then record the file you got:
+### 2. Draw
 
-   ```sh
-   blood-browser agent --no-llm        # /goto URL · /tree · /click · /fill
-   blood-browser render --url URL --actions '[{"wait_for":"selector"}]'
-   ```
+Start from `templates/scene.json`. One scene per shot, `duration` exactly the
+shot's, background from the sampled palette. Then:
 
-   Run `./rea asset sources --type footage|image|music|sfx` for the full
-   catalogue — 54 pools, each with its licence and a `mode`:
+```sh
+arteria check scene.json                 # must be clean
+arteria sheet scene.json -o sheet.png --count 20
+arteria boxes scene.json --at 2.5        # pixel boxes when something clips
+arteria render scene.json -o work/remake.mp4 --crf 18
+```
 
-   | mode | how blood-browser gets at it |
-   |---|---|
-   | `server` | results render server-side: `eval`/`links` read them headlessly |
-   | `js` | results need JavaScript: `agent --no-llm` or `render --actions` |
-   | `account` | a login or paid tier gates the download |
-   | `local` | nothing to browse; generated here |
+`check` cannot see text-on-text collisions. The sheet can — open it.
 
-   Pools behind an account (Freesound full downloads, Uppbeat free tier) are out
-   of scope unless the user signs in: use the public preview or another pool.
+### 3. Find real material
 
-   **Record every file before it touches a scene:**
+Browsing is blood-browser's job. `SOURCES.md` lists 54 pools with their licences
+and a `mode`: `server` reads headlessly, `js` needs the interactive browser,
+`account` needs a login, `local` is generated.
 
-   ```sh
-   ./rea asset add FILE --kind footage --license "CC BY 4.0" --author "NAME" \
-       --source "PAGE URL" --shot 3 -o assets
-   ./rea asset fetch DIRECT_URL --kind music --license "CC0 1.0" --source "PAGE URL" -o assets
-   ./rea asset check -o assets        # fails without a licence, a source or a file
-   ```
+Wikimedia Commons (video, images, audio) renders server-side:
 
-4. **Design system, then draw.** One canvas and fps; one palette per shot (from
-   `plan.json`, not from memory); one type scale. Replace stills with drawn
-   layers shot by shot. Keyframe times are seconds from the shot's own zero.
+```sh
+blood-browser eval --wait-for 'a[href*="/wiki/File:"]' \
+  --script "JSON.stringify([...document.querySelectorAll('a')]\
+    .map(a=>a.href).filter(h=>h.includes('/wiki/File:')).slice(0,10))" \
+  "https://commons.wikimedia.org/w/index.php?search=filetype%3Avideo+jakarta+traffic&title=Special%3ASearch&ns6=1"
+```
 
-5. **Look before rendering.** `arteria check` clean, then `arteria sheet` and
-   open it; `arteria boxes` when something is clipped. `check` cannot see
-   text-on-text collisions; the sheet can.
+Read the licence on the file page, then take the original through the redirect:
 
-6. **Render.** `arteria render scene.json -o work/remake.mp4 --crf 18`.
+```sh
+blood-browser eval --script "JSON.stringify({t:document.title,x:(document.body.innerText||'').slice(0,3000)})" \
+  "https://commons.wikimedia.org/wiki/File:NAME.webm"
+curl -L -o name.webm "https://commons.wikimedia.org/wiki/Special:Redirect/file/NAME.webm"
+```
 
-7. **Verify.** `./rea verify SOURCE work/remake.mp4 -o work/verify --min-ssim 0.90`.
-   Exit 0 is a pass. Read `mean_ssim`, `min_ssim`, `worst[]`; `verify.html` shows
-   the six worst frames side by side.
+Free Music Archive for beds:
 
-8. **Hand it on.** `./rea videomd work -o pkg --name my-video --assets assets`
-   writes the VIDEO.md package, including `video/material.md` with every file,
-   its licence and origin. Check with `./rea videomd --check pkg`; `videomd
-   check pkg` remains the authority.
+```sh
+blood-browser eval --script "JSON.stringify([...document.querySelectorAll('a')]\
+  .map(a=>a.href).filter(h=>/\/music\/[^/]+\/[^/]+\/[^/]+\/?$/.test(h)).slice(0,10))" \
+  "https://freemusicarchive.org/search?quicksearch=dark+tension"
+```
 
-## Commands
+Sites that build results in JavaScript (Pixabay, Freesound, Pexels) are driven
+with `blood-browser agent --no-llm` (`/goto`, `/tree`, `/click`) or
+`blood-browser render --url URL --actions '[{"wait_for":"selector"}]'`.
 
-| Command | Does |
-|---|---|
-| `./rea doctor` | ffmpeg, ffprobe, arteria, curl, blood-browser |
-| `./rea survey VIDEO -o DIR [--threshold 0.3] [--max-shots 40] [--width 480]` | cuts, keyframes, palette, features, method hint, rhythm |
-| `./rea plan SURVEY -o DIR [--survey-frames]` | `scene.json` scaffold, `plan.json`, `REBUILD.md` |
-| `blood-browser eval/render/agent` | **browse and fetch media** (recipes above) |
-| `./rea asset fetch URL --kind ... --license ... --source ... [--author] [--shot N]` | download a direct URL and record it |
-| `./rea asset add FILE ...` | record a file you already have |
-| `./rea asset list\|check\|sources` | ledger, audit, pool list with licences |
-| `./rea videomd SURVEY -o DIR [--assets DIR]` | VIDEO.md 1 package |
-| `./rea verify ORIGINAL CANDIDATE -o DIR [--min-ssim 0.90]` | per-frame SSIM/PSNR, worst frames; exit 1 on fail |
+### 4. Record provenance
+
+`assets/assets.json` is the ledger — start from `templates/assets.json`:
+
+```json
+{"file":"footage/x.mp4","kind":"footage","title":"…","author":"…",
+ "license":"CC BY 4.0","source":"https://…/item","sha256":"…",
+ "bytes":123,"added":"2026-01-01","shot":3,
+ "probe":{"width":1920,"height":1080,"fps":30,"duration":4.5}}
+```
+
+Hash it (`shasum -a 256 FILE` on macOS, `sha256sum FILE` on Linux) and audit:
+
+```sh
+jq -e 'all(.entries[];
+  (.license|length>0) and (.source|length>0) and (.sha256|length==64))' \
+  assets/assets.json
+```
+
+Exit 1 means something is unattributed: fix it before rendering. CC BY entries
+need an author; footage needs a `shot` so it can be routed.
+
+### 5. Measure
+
+```sh
+ffmpeg -v error -y -i SOURCE.mp4 -i work/remake.mp4 -lavfi \
+  "[1:v]scale=W:H,setsar=1[r];[0:v]setsar=1[m];[m][r]ssim=stats_file=work/ssim.log" -f null -
+awk -F'All:' '{s+=$2; if(n==0||$2<min)min=$2; n++} END{printf "mean SSIM %.4f  min %.4f  frames %d\n", s/n, min, n}' work/ssim.log
+sed -E 's/.*n:([0-9]+).*All:([0-9.]+).*/\2 frame \1/' work/ssim.log | sort -n | head -5
+```
+
+PSNR, when colour is the question:
+
+```sh
+ffmpeg -v error -y -i SOURCE.mp4 -i work/remake.mp4 -lavfi \
+  "[1:v]scale=W:H,setsar=1[r];[0:v]setsar=1[m];[m][r]psnr=stats_file=work/psnr.log" -f null -
+awk -F'psnr_avg:' '{s+=$2;n++} END{printf "mean PSNR %.2f dB\n", s/n}' work/psnr.log
+```
+
+Durations, each on its own:
+
+```sh
+ffprobe -v error -show_entries format=duration -of csv=p=0 SOURCE.mp4
+ffprobe -v error -show_entries format=duration -of csv=p=0 work/remake.mp4
+```
+
+Pass when **mean SSIM ≥ 0.90**, `|duration delta| ≤ 1.5 frames`, and the worst
+frames are explainable. Read `min`, not just the mean.
+
+### 6. Package
+
+Fill `templates/VIDEO.md`, `templates/video/timeline.md` and one
+`templates/video/shots/NN.md` per shot. Then check with the official validator:
+
+```sh
+uv run --with videomd --quiet videomd check PACKAGE     # or: pipx run videomd check PACKAGE
+```
 
 ## Reading the numbers
 
 - **SSIM** is the headline. Matching flat graphics sit above 0.97; 0.90–0.95
-  usually means a shape, a colour, or a few frames of timing are off.
+  usually means a shape, a colour or a few frames of timing are off.
 - **PSNR** punishes colour that is close but not equal. Low PSNR with high SSIM
   means "same picture, different paint" — check the palette.
-- **duration_delta** must be within one frame. A remake that drifts is wrong even
-  if every frame scores well.
-- **Method hints are priors.** `photo` covers live action, 3D and AI video alike
-  and is always flagged; `graphics` can still contain a pasted photograph.
+- **A drifting duration is a fail** even when every frame scores well.
+- **You are the classifier.** The method call is a judgement from the keyframe;
+  write down what you saw so the next person can disagree.
 
 ## Limits, stated up front
 
-- No pixel-exact recovery, no residual stream. The best possible result is a
-  close drawing, measured.
+- No pixel-exact recovery and no residual stream. Arteria renders an MP4; the
+  best result is a close drawing, measured.
 - No tracking, mattes or mesh warping; no OCR or speech recognition.
-- Constant frame rate only; a 29.97/23.976 source is rounded in the scaffold.
+- Constant frame rate; a 29.97/23.976 source is rounded, so say so.
 - Built-in Latin fonts only; no emoji, no RTL, no `.otf`.
-- Browsing is blood-browser's job, and only as good as the pages it can render.
-  Server-rendered pools (Commons, FMA) work headlessly; JS-only catalogues need
-  the interactive browser, and the licence is always read on the item page.
+- Browsing is only as good as the pages blood-browser can render.
 
 ## A worked example
 
-`examples/demo` generates a three-shot flat clip, renders an authored Arteria
-scene, and verifies it: 135 frames, mean SSIM 0.9984, PSNR 41.3 dB. The scaffold
-from `rea plan` verifies at 0.9807 — enough to prove timing, not to pass as the
-remake. `bash examples/demo/run.sh` runs the whole chain offline.
+`examples/demo` generates a three-shot flat clip and walks the whole loop with
+the recipes above: cuts at 1.2s and 2.4s, palette sampled per shot, an authored
+Arteria scene, then SSIM. Run `bash examples/demo/run.sh` and read what it
+prints.
 
 ## Reporting
 
 Give the shot count, the method split, mean and minimum SSIM, PSNR, the duration
 delta, the worst moments with their times, and the media used with licences.
-Name the shots that carry the debt and what would fix them. Never call a drawn
-approximation exact.
+Name the shots that carry the debt. Never call a drawn approximation exact.

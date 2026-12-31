@@ -1,189 +1,99 @@
 # rea-arteria
 
 Read a video, rebuild it as an editable [Arteria](https://github.com/regueiroangel/arteria)
-scene, and prove the result frame by frame. `ffmpeg` reads the source, Arteria
-draws the remake, and `rea verify` prints SSIM and PSNR for every frame.
+scene, find real footage/music/effects with [blood-browser](https://github.com/blooplabs-ai/blood-browser),
+and measure the result frame by frame.
 
-This is an original skill, not a port of anything. It follows the same shape as
-rea-video's `decompose` loop — survey → rebuild → measure — and writes the open
-[VIDEO.md](https://github.com/videomd/videomd) interchange package, so an agent
-can hand the analysis to another tool. The measurements are reimplemented from
-scratch; no code is copied.
+**Recipes only.** There is no wrapper CLI: `ffmpeg` reads and measures, Arteria
+draws, blood-browser browses, [`videomd`](https://github.com/videomd/videomd)
+checks the analysis package. Every step is a command in `SKILL.md` you can run
+and read.
 
 ```
-source.mp4 ──survey──▶ shots · keyframes · palette · motion · method hint · rhythm
-                          │
-              ┌───────────┼────────────┐
-        plan ─┘           │            └─ videomd
-   scene.json scaffold    │         VIDEO.md package
-   + REBUILD.md           │         (card, timeline, shots)
-                          │
-                    you author scene.json
-                          │
-                    arteria render ──▶ remake.mp4
-                          │
-                  rea verify ──▶ SSIM / PSNR per frame + worst frames
+SKILL.md      the loop: read → draw → fetch → record → measure → package
+SOURCES.md    54 media pools with licences and how to reach each one
+templates/    scene.json, assets.json, VIDEO.md, timeline and shot files
+examples/demo generates a clip and walks the whole loop
 ```
 
-## Requirements
-
-- `ffmpeg` and `ffprobe` on PATH
-- [Arteria](https://github.com/regueiroangel/arteria#install) for rendering
-- `curl` to download media, and [blood-browser](https://github.com/blooplabs-ai/blood-browser)
-  to search for it (both optional — the rest works without them)
-- Python 3.10+ (standard library only — no pip install)
-
-## Quickstart
+## What it does, in six commands
 
 ```sh
-git clone https://github.com/maulanashalihin/rea-arteria
-cd rea-arteria
-./rea doctor
+# 1. read the source: size, fps, cuts, colours
+ffprobe -v error -show_entries format=duration -of csv=p=0 source.mp4
 
-bash examples/demo/run.sh      # survey → render → verify, offline
+# 2. find the cuts
+ffmpeg -hide_banner -nostats -i source.mp4 -an \
+  -vf "scale=320:-2,select='gt(scene,0.3)',metadata=print:file=-" -f null - 2>&1 \
+  | grep -E "pts_time|scene_score" | paste - - \
+  | sed -E 's/.*pts_time:([0-9.]+).*scene_score=([0-9.]+).*/\1 \2/'
+
+# 3. sample a keyframe and its palette
+ffmpeg -v error -y -ss 1.6 -i source.mp4 -frames:v 1 shot-01.png
+ffmpeg -v error -ss 1.6 -i source.mp4 -frames:v 1 -vf scale=4:4 \
+  -f rawvideo -pix_fmt rgb24 - | xxd -p -c 3 | sort | uniq -c | sort -rn
+
+# 4. draw it
+arteria check scene.json && arteria render scene.json -o remake.mp4 --crf 18
+
+# 5. measure it
+ffmpeg -v error -y -i source.mp4 -i remake.mp4 -lavfi \
+  "[1:v]scale=W:H,setsar=1[r];[0:v]setsar=1[m];[m][r]ssim=stats_file=ssim.log" -f null -
+awk -F'All:' '{s+=$2;n++} END{printf "mean SSIM %.4f\n", s/n}' ssim.log
 ```
 
-The demo writes `examples/demo/work/` with two reports:
+Full details, including the worst-frame pass and the provenance audit, are in
+`SKILL.md`.
 
-- `survey/storyboard.html` — every shot, its palette, method hint and motion
-- `verify/verify.html` — the six worst frames, side by side, with SSIM
+## Demo
 
-## Commands
+```sh
+bash examples/demo/run.sh
+```
 
-| Command | What it does |
-|---|---|
-| `./rea survey VIDEO -o DIR` | Cuts (ffmpeg scene score), keyframes, dominant palette, flat-block/edge/noise features, a method hint per shot, rhythm (cuts/min, shot lengths), SHA-256 of the source |
-| `./rea plan SURVEY -o DIR` | `scene.json` scaffold: one Arteria scene per shot with the reference still and the real duration, plus `plan.json` and `REBUILD.md` |
-| `./rea asset fetch URL --kind ... --license ... --source ...` | Download a direct media URL and record its provenance |
-| `./rea asset add FILE ...` / `list` / `check` / `sources` | Record a local file, show the ledger, audit it, list pools |
-| `./rea videomd SURVEY -o DIR [--assets DIR]` | A [VIDEO.md](https://github.com/videomd/videomd) package: card, timeline, per-shot files, remake routes, material |
-| `./rea videomd --check DIR` | Structural check of a package (the official `videomd check` remains the authority) |
-| `./rea verify ORIGINAL CANDIDATE -o DIR` | Per-frame SSIM and PSNR, worst six frames, duration and fps deltas; exit 1 on fail |
-| `./rea doctor` | Checks the tools it needs |
-
-Options: `--threshold` (cut sensitivity, default 0.30), `--max-shots`,
-`--width` (keyframe width), `--min-ssim` (pass floor, default 0.90),
-`--survey-frames`, `--name`, `--json`.
-
-## Method hints
-
-`survey` measures flat 8×8 blocks, the colours needed to cover 95% of pixels,
-the share of axis-aligned edges, noise and repeated frames. From those it makes
-exactly three calls:
-
-| Hint | Meaning | Route |
-|---|---|---|
-| `graphics` | flat fields, small palette, axis-aligned edges | draw it with Arteria |
-| `still` | the picture does not change | hold one image |
-| `photo` | everything else — live action, 3D, AI video | needs footage or a full-frame image |
-
-`photo` is deliberately blunt: pixels cannot separate a filmed room from a 3D
-render or an AI clip. The hint is a prior for the agent, not a verdict, and
-every `photo` shot is flagged `uncertain`.
+Generates a three-shot flat clip, finds its cuts (1.2s, 2.4s), samples palettes,
+renders the authored Arteria scene, then prints mean/min SSIM, worst frames,
+PSNR and both durations. Needs `ffmpeg`, `arteria` and bash.
 
 ## Media
 
-Browsing is [blood-browser](https://github.com/blooplabs-ai/blood-browser)'s job.
-There is no provider API here and no crawler: you open a page, read the licence,
-download the file, and `rea` records the provenance.
+`SOURCES.md` lists 54 pools — 19 footage, 13 image, 12 music, 8 effects, 2 voice
+— each with the licence to record and a `mode`: `server` (read headlessly with
+`blood-browser eval`), `js` (drive with `agent --no-llm` or `render --actions`),
+`account` (login or paid tier), `local` (generated, e.g. bloodsynth).
 
-**Wikimedia Commons** (video, images, audio) renders server-side:
+Nothing enters a render unattributed. `assets/assets.json` keeps licence, source,
+author and SHA-256 per file, and this must pass:
 
 ```sh
-blood-browser eval --wait-for 'a[href*="/wiki/File:"]' \
-  --script "JSON.stringify([...document.querySelectorAll('a')]\
-    .map(a=>a.href).filter(h=>h.includes('/wiki/File:')).slice(0,10))" \
-  "https://commons.wikimedia.org/w/index.php?search=filetype%3Avideo+jakarta+traffic&title=Special%3ASearch&ns6=1"
-
-curl -L -o name.webm "https://commons.wikimedia.org/wiki/Special:Redirect/file/NAME.webm"
+jq -e 'all(.entries[]; (.license|length>0) and (.source|length>0) and (.sha256|length==64))' \
+  assets/assets.json
 ```
 
-**Free Music Archive** for music beds:
+## Analysis package
+
+`templates/` holds the VIDEO.md card, the timeline and a shot file; fill them and
+check with the official validator:
 
 ```sh
-blood-browser eval --script "JSON.stringify([...document.querySelectorAll('a')]\
-  .map(a=>a.href).filter(h=>/\/music\/[^/]+\/[^/]+\/[^/]+\/?$/.test(h)).slice(0,10))" \
-  "https://freemusicarchive.org/search?quicksearch=dark+tension"
-```
-
-**Pixabay, Freesound, Pexels** build results in JavaScript — drive them with
-`blood-browser agent --no-llm` (`/goto`, `/tree`, `/click`) or
-`blood-browser render --actions`, then record what you downloaded.
-
-`./rea asset sources` lists 54 pools — 19 for footage, 13 images, 12 music, 8
-effects, 2 voice — each with its licence and a `mode` (`server` read headlessly,
-`js` needs the interactive browser, `account` needs a login, `local` is
-generated).
-
-Every file must carry a licence, a source and (for CC BY) an author before it
-can enter a render; `rea asset check` fails otherwise, and `rea videomd --assets`
-lists the whole ledger in `video/material.md`.
-
-Music beds are **fetched**, not synthesised: bloodsynth is a sound-design
-instrument and makes poor background music. Sound effects are the other way
-round — generate them locally with bloodsynth when a build exists, otherwise
-take CC0 effects.
-
-## How a pass is decided
-
-`verify` passes when all of these hold:
-
-- mean SSIM ≥ `--min-ssim` (default 0.90)
-- `|duration delta|` ≤ 1.5 frames
-- fps matches within 0.01
-
-The threshold is a floor for the *average*, not a promise about every frame —
-read `min_ssim` and the worst-frame report too.
-
-## VIDEO.md
-
-`rea videomd` writes format version 1: a card with `made_mix`, `confidence`,
-source digest and map; a `videomd-timeline` block with one line per shot; and
-one file per shot under `video/shots/`. The demo package passes the official
-validator:
-
-```sh
-videomd check work/videomd      # conforms to VIDEO.md 1
+uv run --with videomd --quiet videomd check PACKAGE
 ```
 
 ## What it is not
 
-- **Not pixel-exact.** Arteria renders an MP4; there is no residual or recovery
-  stream. A high score means the drawing is close, not identical.
-- **Not automatic reconstruction.** You author the scene; the tools measure it.
-- **No tracking, mattes, mesh warping, OCR or speech recognition.**
-- **Constant frame rate, Latin text, no emoji or `.otf` fonts.**
-
-## Repository layout
-
-```
-rea                 CLI (doctor, survey, plan, videomd, verify)
-rea_lib/            ffmpeg helpers, features, survey, plan, assets, browse, videomd, verify
-examples/demo/      generated source + authored scene + run.sh
-tests/run.sh        survey, verify, a rejected candidate, the scaffold, the package, the ledger
-SKILL.md            agent playbook
-```
-
-## Tests
-
-```sh
-bash tests/run.sh
-```
-
-Runs offline on generated media: survey finds three cuts and calls all three
-shots `graphics`, the authored scene passes at SSIM 0.998, a black candidate is
-rejected, the scaffold keeps the source duration, the VIDEO.md package conforms,
-and the asset ledger refuses a file without a licence.
+- Not pixel-exact: Arteria renders an MP4, so a high SSIM means "close", never
+  "identical".
+- Not automatic: you read the keyframes and author the scene.
+- No tracking, mattes, OCR or speech recognition; constant frame rate; Latin
+  fonts only.
 
 ## Credits
 
-- [Arteria](https://github.com/regueiroangel/arteria) by regueiroangel (MIT) renders the scenes.
-- The workflow and the VIDEO.md package follow [rea-video](https://github.com/JuneYaooo/rea-video)
-  by JuneYaooo (Apache-2.0) and the [videomd](https://github.com/videomd/videomd)
-  format. The measurement code here is independent.
-- Media search runs on [blood-browser](https://github.com/blooplabs-ai/blood-browser);
-  the sources are credited in `./rea asset sources` with their licence terms.
-- `ffmpeg` is LGPL/GPL depending on the build.
+- [Arteria](https://github.com/regueiroangel/arteria) (MIT) draws.
+- The workflow follows [rea-video](https://github.com/JuneYaooo/rea-video)
+  (Apache-2.0); the [VIDEO.md](https://github.com/videomd/videomd) format is an
+  open spec. No code is copied.
+- Browsing runs on [blood-browser](https://github.com/blooplabs-ai/blood-browser).
 
 ## License
 

@@ -1,0 +1,30 @@
+{
+  "size": [1920, 1080],
+  "fps": 30,
+  "background": "#07080a",
+  "colors": {
+    "ink": "#07080a",
+    "paper": "#f3eee4",
+    "red": "#e2231a"
+  },
+  "scenes": [
+    {
+      "id": "shot-01",
+      "duration": 2.0,
+      "background": "ink",
+      "layers": [
+        {
+          "type": "text",
+          "text": "REPLACE ME",
+          "font": "flex",
+          "weight": 800,
+          "size": 120,
+          "color": "paper",
+          "x": 960,
+          "y": 540,
+          "enter": { "type": "rise", "by": "word", "stagger": 0.05 }
+        }
+      ]
+    }
+  ]
+}
