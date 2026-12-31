@@ -1,0 +1,49 @@
+{
+  "size": [1280, 720],
+  "fps": 30,
+  "background": "#07080a",
+  "colors": {
+    "ink": "#101418",
+    "paper": "#f3eee4",
+    "red": "#e2231a",
+    "dark": "#0f1319"
+  },
+  "scenes": [
+    {
+      "id": "band",
+      "duration": 1.5,
+      "background": "ink",
+      "layers": [
+        {
+          "type": "rect", "w": 240, "h": 120, "fill": "red",
+          "anchor": "top-left", "x": -200, "y": 300,
+          "animate": { "x": [[0, -200], [1.5, 550, "linear"]] }
+        }
+      ]
+    },
+    {
+      "id": "column",
+      "duration": 1.5,
+      "background": "paper",
+      "layers": [
+        {
+          "type": "rect", "w": 260, "h": 140, "fill": "dark",
+          "anchor": "top-left", "x": 880, "y": 620,
+          "animate": { "y": [[0, 620], [1.5, 170, "linear"]] }
+        }
+      ]
+    },
+    {
+      "id": "grow",
+      "duration": 1.5,
+      "background": "red",
+      "layers": [
+        {
+          "type": "rect", "w": 0, "h": 40, "fill": "paper",
+          "anchor": "top-left", "x": 140, "y": 340,
+          "animate": { "w": [[0, 0], [1.5, 900, "linear"]] }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""rea-arteria — survey a video, rebuild it with Arteria, measure the result."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from rea_lib import media                       # noqa: E402
+from rea_lib.survey import survey as run_survey  # noqa: E402
+from rea_lib.verify import compare as run_compare  # noqa: E402
+
+VERSION = "0.1.0"
+
+
+def cmd_doctor(args) -> int:
+    print(f"rea-arteria {VERSION}")
+    ok = True
+    for tool in ("ffmpeg", "ffprobe", "arteria"):
+        path = __import__("shutil").which(tool)
+        if path:
+            print(f"  ok   {tool:8s} {path}")
+        else:
+            ok = tool != "ffmpeg" and tool != "ffprobe"
+            print(f"  {'warn' if ok else 'fail'} {tool:8s} not found"
+                  + ("  (only needed to render)" if tool == "arteria" else ""))
+    if not ok:
+        print("install ffmpeg (brew install ffmpeg / apt install ffmpeg)")
+    return 0 if ok else 1
+
+
+def cmd_survey(args) -> int:
+    src = Path(args.video).expanduser()
+    if not src.exists():
+        print(f"no such file: {src}", file=sys.stderr)
+        return 2
+    doc = run_survey(src, Path(args.out), args.threshold, args.max_shots, args.width)
+    if args.json:
+        print(json.dumps(doc, indent=2))
+    else:
+        s = doc["source"]
+        print(f"{src.name}: {s['width']}x{s['height']} {s['fps']:.3f}fps "
+              f"{s['duration']:.2f}s -> {len(doc['shots'])} shots")
+        for shot in doc["shots"]:
+            cols = " ".join(c["hex"] for c in shot["palette"][:3])
+            print(f"  {shot['index']:02d}  {shot['start']:7.2f}s  "
+                  f"{shot['duration']:5.2f}s  motion {shot['motion']:.3f}  {cols}")
+        print(f"wrote {Path(args.out) / 'survey.json'} and storyboard.html")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    original, candidate = Path(args.original), Path(args.candidate)
+    for p in (original, candidate):
+        if not p.exists():
+            print(f"no such file: {p}", file=sys.stderr)
+            return 2
+    doc = run_compare(original, candidate, Path(args.out), args.min_ssim)
+    if args.json:
+        print(json.dumps(doc, indent=2))
+    else:
+        print(f"{'PASS' if doc['passed'] else 'FAIL'}  "
+              f"mean SSIM {doc['mean_ssim']:.4f} (floor {doc['threshold']['min_ssim']:.2f})  "
+              f"min {doc['min_ssim']:.4f}  PSNR {doc['mean_psnr_db']:.1f} dB  "
+              f"frames {doc['compared_frames']}  Δduration {doc['duration_delta']:.3f}s")
+        for w in doc["worst"][:3]:
+            print(f"  worst: frame {w['frame']} at {w['time']:.2f}s  SSIM {w['ssim']:.4f}")
+        print(f"wrote {Path(args.out) / 'verify.json'} and verify.html")
+    return 0 if doc["passed"] else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="rea", description="read a video, rebuild it with Arteria, measure the result")
+    parser.add_argument("--version", action="version", version=f"rea-arteria {VERSION}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("doctor", help="check ffmpeg, ffprobe and arteria")
+    p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("survey", help="cuts, keyframes, palettes, motion")
+    p.add_argument("video")
+    p.add_argument("-o", "--out", required=True)
+    p.add_argument("--threshold", type=float, default=0.30,
+                   help="scene score for a cut (default 0.30)")
+    p.add_argument("--max-shots", type=int, default=40)
+    p.add_argument("--width", type=int, default=480, help="keyframe width (default 480)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_survey)
+
+    p = sub.add_parser("verify", help="frame-by-frame SSIM/PSNR against the source")
+    p.add_argument("original")
+    p.add_argument("candidate")
+    p.add_argument("-o", "--out", required=True)
+    p.add_argument("--min-ssim", type=float, default=0.90,
+                   help="mean SSIM floor for a pass (default 0.90)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_verify)
+
+    args = parser.parse_args()
+    try:
+        return args.func(args)
+    except media.ToolError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
