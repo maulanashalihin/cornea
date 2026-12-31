@@ -4,17 +4,25 @@ Read a video, rebuild it as an editable [Arteria](https://github.com/regueiroang
 scene, and prove the result frame by frame. `ffmpeg` reads the source, Arteria
 draws the remake, and `rea verify` prints SSIM and PSNR for every frame.
 
-This is an original skill, not a fork. It follows the same shape as
-survey → rebuild → measure, and shares no code with any other project.
+This is an original skill, not a port of anything. It follows the same shape as
+rea-video's `decompose` loop — survey → rebuild → measure — and writes the open
+[VIDEO.md](https://github.com/videomd/videomd) interchange package, so an agent
+can hand the analysis to another tool. The measurements are reimplemented from
+scratch; no code is copied.
 
 ```
-source.mp4 ──survey──▶ shots, keyframes, palettes, motion
+source.mp4 ──survey──▶ shots · keyframes · palette · motion · method hint · rhythm
                           │
-                     you author scene.json
+              ┌───────────┼────────────┐
+        plan ─┘           │            └─ videomd
+   scene.json scaffold    │         VIDEO.md package
+   + REBUILD.md           │         (card, timeline, shots)
+                          │
+                    you author scene.json
                           │
                     arteria render ──▶ remake.mp4
                           │
-                  rea verify ──▶ SSIM / PSNR per frame + worst-frame report
+                  rea verify ──▶ SSIM / PSNR per frame + worst frames
 ```
 
 ## Requirements
@@ -35,19 +43,39 @@ bash examples/demo/run.sh      # survey → render → verify, offline
 
 The demo writes `examples/demo/work/` with two reports:
 
-- `survey/storyboard.html` — every shot, its palette and motion score
+- `survey/storyboard.html` — every shot, its palette, method hint and motion
 - `verify/verify.html` — the six worst frames, side by side, with SSIM
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `./rea survey VIDEO -o DIR` | Cuts (ffmpeg scene score), one keyframe per shot, dominant palette, motion score, SHA-256 of the source |
-| `./rea verify ORIGINAL CANDIDATE -o DIR` | Per-frame SSIM and PSNR, worst six frames, duration and fps deltas; exit code 1 when it fails |
+| `./rea survey VIDEO -o DIR` | Cuts (ffmpeg scene score), keyframes, dominant palette, flat-block/edge/noise features, a method hint per shot, rhythm (cuts/min, shot lengths), SHA-256 of the source |
+| `./rea plan SURVEY -o DIR` | `scene.json` scaffold: one Arteria scene per shot with the reference still and the real duration, plus `plan.json` and `REBUILD.md` |
+| `./rea videomd SURVEY -o DIR` | A [VIDEO.md](https://github.com/videomd/videomd) package: card, timeline, per-shot files, remake routes |
+| `./rea videomd --check DIR` | Structural check of a package (the official `videomd check` remains the authority) |
+| `./rea verify ORIGINAL CANDIDATE -o DIR` | Per-frame SSIM and PSNR, worst six frames, duration and fps deltas; exit 1 on fail |
 | `./rea doctor` | Checks the tools it needs |
 
 Options: `--threshold` (cut sensitivity, default 0.30), `--max-shots`,
-`--width` (keyframe width), `--min-ssim` (pass floor, default 0.90), `--json`.
+`--width` (keyframe width), `--min-ssim` (pass floor, default 0.90),
+`--survey-frames`, `--name`, `--json`.
+
+## Method hints
+
+`survey` measures flat 8×8 blocks, the colours needed to cover 95% of pixels,
+the share of axis-aligned edges, noise and repeated frames. From those it makes
+exactly three calls:
+
+| Hint | Meaning | Route |
+|---|---|---|
+| `graphics` | flat fields, small palette, axis-aligned edges | draw it with Arteria |
+| `still` | the picture does not change | hold one image |
+| `photo` | everything else — live action, 3D, AI video | needs footage or a full-frame image |
+
+`photo` is deliberately blunt: pixels cannot separate a filmed room from a 3D
+render or an AI clip. The hint is a prior for the agent, not a verdict, and
+every `photo` shot is flagged `uncertain`.
 
 ## How a pass is decided
 
@@ -60,25 +88,32 @@ Options: `--threshold` (cut sensitivity, default 0.30), `--max-shots`,
 The threshold is a floor for the *average*, not a promise about every frame —
 read `min_ssim` and the worst-frame report too.
 
+## VIDEO.md
+
+`rea videomd` writes format version 1: a card with `made_mix`, `confidence`,
+source digest and map; a `videomd-timeline` block with one line per shot; and
+one file per shot under `video/shots/`. The demo package passes the official
+validator:
+
+```sh
+videomd check work/videomd      # conforms to VIDEO.md 1
+```
+
 ## What it is not
 
 - **Not pixel-exact.** Arteria renders an MP4; there is no residual or recovery
   stream. A high score means the drawing is close, not identical.
 - **Not automatic reconstruction.** You author the scene; the tools measure it.
-  Automatic fitting of arbitrary footage is out of scope.
-- **No tracking, mattes or mesh warping.** A moving camera becomes a group
-  transform; a warp becomes baked frames and loses editability.
+- **No tracking, mattes, mesh warping, OCR or speech recognition.**
 - **Constant frame rate, Latin text, no emoji or `.otf` fonts.**
-
-These limits are the same ones Arteria has. The skill does not hide them.
 
 ## Repository layout
 
 ```
-rea                 CLI (survey, verify, doctor)
-rea_lib/            ffmpeg helpers, survey, verify
+rea                 CLI (doctor, survey, plan, videomd, verify)
+rea_lib/            ffmpeg helpers, features, survey, plan, videomd, verify
 examples/demo/      generated source + authored scene + run.sh
-tests/run.sh        survey, render+verify, and a negative case
+tests/run.sh        survey, verify, a rejected candidate, the scaffold, the package
 SKILL.md            agent playbook
 ```
 
@@ -88,10 +123,19 @@ SKILL.md            agent playbook
 bash tests/run.sh
 ```
 
-Runs offline on generated media: survey finds three cuts, the authored scene
-passes, and a black candidate is rejected.
+Runs offline on generated media: survey finds three cuts and calls all three
+shots `graphics`, the authored scene passes at SSIM 0.998, a black candidate is
+rejected, the scaffold keeps the source duration, and the VIDEO.md package
+conforms.
+
+## Credits
+
+- [Arteria](https://github.com/regueiroangel/arteria) by regueiroangel (MIT) renders the scenes.
+- The workflow and the VIDEO.md package follow [rea-video](https://github.com/JuneYaooo/rea-video)
+  by JuneYaooo (Apache-2.0) and the [videomd](https://github.com/videomd/videomd)
+  format. The measurement code here is independent.
+- `ffmpeg` is LGPL/GPL depending on the build.
 
 ## License
 
-MIT — see `LICENSE`. Arteria is MIT by regueiroangel; ffmpeg is LGPL/GPL
-depending on the build.
+MIT — see `LICENSE`.
