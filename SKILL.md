@@ -7,10 +7,42 @@ description: Read a local video, rebuild it as an editable Arteria scene, find r
 
 One video in; a measured remake and an open analysis out. The tools are the ones
 that already exist: `ffmpeg` reads and measures, [Arteria](https://github.com/regueiroangel/arteria)
-draws, [blood-browser](https://github.com/blooplabs-ai/blood-browser) browses,
+draws, [blood-browser](https://github.com/context-dot-dev/blood-browser) browses,
 [`videomd`](https://github.com/videomd/videomd) checks the package.
 
 There is no `rea` command. Every step below is a command you run and read.
+
+## Before the first browse: check the tools
+
+blood-browser ships often. Check the release tag **before browsing**, not after a
+page fails:
+
+```sh
+gh release view -R context-dot-dev/blood-browser --json tagName --jq .tagName
+blood-browser --version
+which -a blood-browser     # a package-manager build may shadow ~/.local/bin
+```
+
+If the tag is newer than the version you have, install the release binary
+(macOS arm64 here; Linux uses `blood-browser-linux-arm64.gz` or
+`blood-browser-linux-x64.gz`):
+
+```sh
+tag=$(gh release view -R context-dot-dev/blood-browser --json tagName --jq .tagName)
+tmp=$(mktemp -d)
+base="https://github.com/context-dot-dev/blood-browser/releases/download/$tag"
+curl -fL -o "$tmp/bb.gz" "$base/blood-browser-macos-arm64.gz"
+curl -fL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"
+(cd "$tmp" && grep macos-arm64 SHA256SUMS | shasum -a 256 -c -)
+gunzip "$tmp/bb.gz"
+install -m 755 "$tmp/bb" ~/.local/bin/blood-browser
+hash -r && blood-browser --version
+```
+
+The checksum must say `OK`; never run a binary that did not verify. Linux:
+`sha256sum -c -`. If `which -a` still lists Homebrew first, unlink the shadowing
+build (`brew unlink blood-browser`) — do not edit its symlink. A wrong version is
+the first thing to check when pages do not settle or selectors find nothing.
 
 ## Use it when
 

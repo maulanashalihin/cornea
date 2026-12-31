@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-31
+
+- **Tool versions are part of the recipe.** SKILL.md now opens with a
+  blood-browser check: read the latest release tag, compare it with
+  `blood-browser --version`, verify `SHA256SUMS`, install to `~/.local/bin`, and
+  unlink a package-manager build that shadows it.
+- Repository link follows the move to `context-dot-dev/blood-browser`.
+- Verified against v0.1.14 (`blood-browser-macos-arm64.gz`, checksum OK).
+
 ## 1.1.0 — 2026-12-31
 
 - **Renamed to Cornea.** `rea` was a bad brand: generic, easy to confuse with a

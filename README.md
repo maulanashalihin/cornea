@@ -1,7 +1,7 @@
 # Cornea
 
 Read a video, rebuild it as an editable [Arteria](https://github.com/regueiroangel/arteria)
-scene, find real footage/music/effects with [blood-browser](https://github.com/blooplabs-ai/blood-browser),
+scene, find real footage/music/effects with [blood-browser](https://github.com/context-dot-dev/blood-browser),
 and measure the result frame by frame.
 
 **Recipes only.** There is no wrapper CLI: `ffmpeg` reads and measures, Arteria
@@ -44,6 +44,21 @@ awk -F'All:' '{s+=$2;n++} END{printf "mean SSIM %.4f\n", s/n}' ssim.log
 
 Full details, including the worst-frame pass and the provenance audit, are in
 `SKILL.md`.
+
+## Before you browse
+
+blood-browser releases often. Check the tag and the version on PATH first:
+
+```sh
+gh release view -R context-dot-dev/blood-browser --json tagName --jq .tagName
+blood-browser --version
+which -a blood-browser
+```
+
+If the tag is newer, download `blood-browser-macos-arm64.gz` (or
+`linux-arm64` / `linux-x64`) from the release, verify it against `SHA256SUMS`,
+and install it to `~/.local/bin`. The full commands, including the shadowing
+check, are at the top of [`SKILL.md`](SKILL.md).
 
 ## Demo
 
@@ -93,7 +108,7 @@ uv run --with videomd --quiet videomd check PACKAGE
 - The workflow follows [rea-video](https://github.com/JuneYaooo/rea-video)
   (Apache-2.0); the [VIDEO.md](https://github.com/videomd/videomd) format is an
   open spec. No code is copied.
-- Browsing runs on [blood-browser](https://github.com/blooplabs-ai/blood-browser).
+- Browsing runs on [blood-browser](https://github.com/context-dot-dev/blood-browser).
 
 ## License
 
