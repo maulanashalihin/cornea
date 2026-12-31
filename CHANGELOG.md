@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-31
+
+- **Renamed to Cornea.** `rea` was a bad brand: generic, easy to confuse with a
+  coding command, and tied to a project that is not ours. The skill is now
+  `cornea`, the repository `cornea`.
+- No functional change: the recipes, `SOURCES.md`, templates and demo are the
+  same; only names moved (`cornea.assets.1`, generator `cornea`).
+
 ## 1.0.0 — 2026-12-31
 
 The skill is the product now: **recipes, not a CLI**.

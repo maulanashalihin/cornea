@@ -1,4 +1,4 @@
-# rea-arteria
+# Cornea
 
 Read a video, rebuild it as an editable [Arteria](https://github.com/regueiroangel/arteria)
 scene, find real footage/music/effects with [blood-browser](https://github.com/blooplabs-ai/blood-browser),

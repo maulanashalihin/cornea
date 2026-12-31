@@ -1,9 +1,9 @@
 ---
-name: rea-arteria
+name: cornea
 description: Read a local video, rebuild it as an editable Arteria scene, find real footage/music/effects with blood-browser, measure the result frame by frame, and write a VIDEO.md package. Recipes only — no wrapper CLI.
 ---
 
-# rea-arteria
+# Cornea
 
 One video in; a measured remake and an open analysis out. The tools are the ones
 that already exist: `ffmpeg` reads and measures, [Arteria](https://github.com/regueiroangel/arteria)

@@ -1,5 +1,7 @@
 # Where to browse
 
+Part of [Cornea](SKILL.md).
+
 Pools an agent may search, with the licence to record and how `blood-browser`
 reaches them.
 
