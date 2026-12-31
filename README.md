@@ -13,9 +13,25 @@ and read.
 SKILL.md      the loop: read → draw → fetch → record → measure → package
 SOURCES.md    54 media pools with licences and how to reach each one
 LESSONS.md    case study from a real rebuild + delivery checklist
+INSTALL.md    wire it into any agent: requirements, symlink, verify, update
 templates/    scene.json, assets.json, VIDEO.md, timeline and shot files
 examples/demo generates a clip and walks the whole loop
 ```
+
+## Install
+
+Cornea is a folder, not a binary. Any agent that can read files and run shell
+commands can use it.
+
+```sh
+git clone https://github.com/maulanashalihin/cornea.git
+cd cornea
+bash examples/demo/run.sh     # proves ffmpeg + arteria are wired
+```
+
+Point the agent at `SKILL.md` — symlink it into its skills directory, or
+reference the path from `AGENTS.md`/`CLAUDE.md`. Requirements, the agent matrix,
+update and uninstall are in [INSTALL.md](INSTALL.md).
 
 ## Two contracts
 

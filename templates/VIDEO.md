@@ -16,7 +16,7 @@ made_mix: {code_render: 1.00}
 confidence: 0.60
 readers: [tools]
 open_questions: 1
-generator: {name: cornea, version: 1.3.1}
+generator: {name: cornea, version: 1.4.0}
 ---
 # replace-me
 

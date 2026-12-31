@@ -10,7 +10,9 @@ that already exist: `ffmpeg` reads and measures, [Arteria](https://github.com/re
 draws, [blood-browser](https://github.com/context-dot-dev/blood-browser) browses,
 [`videomd`](https://github.com/videomd/videomd) checks the package.
 
-There is no wrapper CLI. Every step below is a command you run and read.
+There is no wrapper CLI. Every step below is a command you run and read. This
+file is the whole skill; [INSTALL.md](INSTALL.md) covers requirements and how to
+wire it into any agent.
 
 ## Before the first browse: check the tools
 

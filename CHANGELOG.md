@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-12-31
+
+- **INSTALL.md**: a vendor-neutral install guide. Cornea is a folder of Markdown
+  and shell recipes, not a CLI or an SDK; any agent that can read files and run
+  commands can use it.
+- Requirements and check commands (ffmpeg, Arteria, blood-browser, jq, optional
+  videomd), plus the blood-browser version rule.
+- Wiring patterns for skills directories (OpenCode, Claude Code), project-local
+  `.claude/skills`, instruction-file agents (AGENTS.md / CLAUDE.md / Cursor
+  rules), and one-off use.
+- Verify, update, uninstall, and the three things "installed" actually means.
+- README now has an Install section; SKILL.md points at INSTALL.md.
+
 ## 1.3.1 — 2026-12-31
 
 - **No house style.** SKILL.md now says the visual system comes from the
