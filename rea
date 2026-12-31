@@ -11,13 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rea_lib import media                       # noqa: E402
 from rea_lib import assets as assets_lib        # noqa: E402
-from rea_lib import browse as browse_lib        # noqa: E402
 from rea_lib import plan as plan_lib            # noqa: E402
 from rea_lib import videomd as videomd_lib      # noqa: E402
 from rea_lib.survey import survey as run_survey  # noqa: E402
 from rea_lib.verify import compare as run_compare  # noqa: E402
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 def cmd_doctor(args) -> int:
@@ -114,42 +113,13 @@ def cmd_asset(args) -> int:
         print("\nBrowse with blood-browser, download the file, then record it with")
         print("  ./rea asset add FILE --kind music --license 'CC BY 4.0' --author '...' --source URL")
         return 0
-    if args.asset_command == "search":
-        try:
-            rows = browse_lib.search(args.type, args.intent, args.site, args.limit)
-        except media.ToolError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-        if args.json:
-            print(json.dumps(rows, indent=2))
-        else:
-            for r in rows:
-                print(f"  {r['site']:16s} {r['title'][:56]}")
-                print(f"  {'':16s} {r['page']}")
-            print("\nopen one with `./rea asset resolve PAGE`, then fetch and record it")
-        return 0
-    if args.asset_command == "resolve":
-        try:
-            doc = browse_lib.resolve(args.page)
-        except media.ToolError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-        if args.json:
-            print(json.dumps(doc, indent=2))
-        else:
-            print(f"{doc['title']}")
-            print(f"  licence guess: {doc['license_guess'] or 'unknown — read the page'}")
-            for m in doc["media"]:
-                print(f"  media: {m}")
-            print(f"  excerpt: {doc['excerpt'][:220]}")
-        return 0
     if args.asset_command == "fetch":
         try:
             tmp = Path(args.out) / ".incoming"
             tmp.mkdir(parents=True, exist_ok=True)
-            name = browse_lib.title_from_url(args.url) or "asset"
+            name = assets_lib.title_from_url(args.url) or "asset"
             suffix = Path(args.url.split("?")[0]).suffix or ".bin"
-            local = browse_lib.download(args.url, tmp / (assets_lib.slug(name) + suffix))
+            local = assets_lib.download(args.url, tmp / (assets_lib.slug(name) + suffix))
             entry = assets_lib.add(root, local, args.kind, args.license, args.source,
                                    args.title or name, args.author or "", args.shot)
             local.unlink(missing_ok=True)
@@ -248,15 +218,6 @@ def main() -> int:
     a.add_argument("--author")
     a.add_argument("--shot", type=int)
     a.add_argument("-o", "--out", default="assets")
-    a = asp.add_parser("search", help="search media through blood-browser")
-    a.add_argument("--type", required=True, choices=["footage", "image", "music", "sfx"])
-    a.add_argument("--intent", required=True)
-    a.add_argument("--site", help="freemusicarchive, openverse, commons")
-    a.add_argument("--limit", type=int, default=8)
-    a.add_argument("--json", action="store_true")
-    a = asp.add_parser("resolve", help="read a result page: media URLs and licence hint")
-    a.add_argument("page")
-    a.add_argument("--json", action="store_true")
     a = asp.add_parser("fetch", help="download a media URL and record its provenance")
     a.add_argument("url")
     a.add_argument("--kind", required=True, choices=assets_lib.KINDS)

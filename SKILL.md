@@ -47,23 +47,58 @@ Every file that enters a render is recorded with a licence and a source, or
    scene per shot with the reference still and the real duration; render it once
    to prove the timeline. `plan/REBUILD.md` lists the order of work.
 
-3. **Find what must be real.** For every `photo` shot, decide: footage, still,
-   or change the shot. Then browse:
+3. **Find what must be real.** For every `photo` shot decide: footage, still,
+   or change the shot. Browsing is **blood-browser's job** — `rea` only records
+   what you bring back.
+
+   **Wikimedia Commons** (video, images, audio) renders server-side:
 
    ```sh
-   ./rea asset search --type footage --intent "jakarta traffic"
-   ./rea asset resolve PAGE          # direct file URL + licence hint
-   ./rea asset fetch FILE_URL --kind footage --license "CC BY 4.0" \
-       --author "Author" --source PAGE --shot 3 -o assets
-   ./rea asset check -o assets
+   blood-browser eval --wait-for 'a[href*="/wiki/File:"]' \
+     --script "JSON.stringify([...document.querySelectorAll('a')]\
+       .map(a=>a.href).filter(h=>h.includes('/wiki/File:')).slice(0,10))" \
+     "https://commons.wikimedia.org/w/index.php?search=filetype%3Avideo+jakarta+traffic&title=Special%3ASearch&ns6=1"
    ```
 
-   `search` and `resolve` run `blood-browser` on pages that render server-side:
-   **Wikimedia Commons** (video, images, audio) and **Free Music Archive**
-   (music search). Openverse result pages sit behind Cloudflare; Pixabay and
-   Freesound need a real browser session — open them by hand, then use
-   `rea asset fetch` or `rea asset add`. `./rea asset sources` prints the pools
-   and their licence terms.
+   Commons sometimes returns `[]` while the page is still settling: run it again,
+   or open the page with `render` and look.
+
+   Read the licence off the file page, then take the original through the
+   server-side redirect (works for `.webm`, `.ogv`, `.ogg`, images):
+
+   ```sh
+   blood-browser eval --script "JSON.stringify({t:document.title,x:(document.body.innerText||'').slice(0,3000)})" \
+     "https://commons.wikimedia.org/wiki/File:NAME.webm"
+   curl -L -o name.webm "https://commons.wikimedia.org/wiki/Special:Redirect/file/NAME.webm"
+   ```
+
+   **Free Music Archive** for beds:
+
+   ```sh
+   blood-browser eval --script "JSON.stringify([...document.querySelectorAll('a')]\
+     .map(a=>a.href).filter(h=>/\/music\/[^/]+\/[^/]+\/[^/]+\/?$/.test(h)).slice(0,10))" \
+     "https://freemusicarchive.org/search?quicksearch=dark+tension"
+   ```
+
+   `Pixabay`, `Freesound` and `Pexels` build their results in JavaScript. Drive
+   them with the interactive browser, then record the file you got:
+
+   ```sh
+   blood-browser agent --no-llm        # /goto URL · /tree · /click · /fill
+   blood-browser render --url URL --actions '[{"wait_for":"selector"}]'
+   ```
+
+   `Tools with a paywall or an account` (Freesound full downloads) are out of
+   scope: use the public preview or another pool.
+
+   **Record every file before it touches a scene:**
+
+   ```sh
+   ./rea asset add FILE --kind footage --license "CC BY 4.0" --author "NAME" \
+       --source "PAGE URL" --shot 3 -o assets
+   ./rea asset fetch DIRECT_URL --kind music --license "CC0 1.0" --source "PAGE URL" -o assets
+   ./rea asset check -o assets        # fails without a licence, a source or a file
+   ```
 
 4. **Design system, then draw.** One canvas and fps; one palette per shot (from
    `plan.json`, not from memory); one type scale. Replace stills with drawn
@@ -91,11 +126,10 @@ Every file that enters a render is recorded with a licence and a source, or
 | `./rea doctor` | ffmpeg, ffprobe, arteria, curl, blood-browser |
 | `./rea survey VIDEO -o DIR [--threshold 0.3] [--max-shots 40] [--width 480]` | cuts, keyframes, palette, features, method hint, rhythm |
 | `./rea plan SURVEY -o DIR [--survey-frames]` | `scene.json` scaffold, `plan.json`, `REBUILD.md` |
-| `./rea asset search --type footage\|image\|music\|sfx --intent "..."` | browse through blood-browser |
-| `./rea asset resolve PAGE` | direct media URLs + licence hint |
-| `./rea asset fetch URL --kind ... --license ... --source ... [--author] [--shot N]` | download and record |
+| `blood-browser eval/render/agent` | **browse and fetch media** (recipes above) |
+| `./rea asset fetch URL --kind ... --license ... --source ... [--author] [--shot N]` | download a direct URL and record it |
 | `./rea asset add FILE ...` | record a file you already have |
-| `./rea asset list\|check\|sources` | ledger, audit, pool list |
+| `./rea asset list\|check\|sources` | ledger, audit, pool list with licences |
 | `./rea videomd SURVEY -o DIR [--assets DIR]` | VIDEO.md 1 package |
 | `./rea verify ORIGINAL CANDIDATE -o DIR [--min-ssim 0.90]` | per-frame SSIM/PSNR, worst frames; exit 1 on fail |
 
@@ -117,8 +151,9 @@ Every file that enters a render is recorded with a licence and a source, or
 - No tracking, mattes or mesh warping; no OCR or speech recognition.
 - Constant frame rate only; a 29.97/23.976 source is rounded in the scaffold.
 - Built-in Latin fonts only; no emoji, no RTL, no `.otf`.
-- Browsing is only as good as the pages blood-browser can render. JS-only
-  catalogues are opened by hand, and the licence is read on the item page.
+- Browsing is blood-browser's job, and only as good as the pages it can render.
+  Server-rendered pools (Commons, FMA) work headlessly; JS-only catalogues need
+  the interactive browser, and the licence is always read on the item page.
 
 ## A worked example
 

@@ -193,4 +193,27 @@ def for_shot(root: Path, shot: int) -> list[dict]:
     return [e for e in load(root)["entries"] if e.get("shot") == shot]
 
 
-__all__ = ["add", "check", "for_shot", "load", "save", "summary", "SOURCES", "KINDS"]
+
+def title_from_url(url: str) -> str:
+    """A human title from a media URL or a Commons File: page."""
+    from urllib.parse import unquote
+    tail = url.rstrip("/").split("/")[-1].split("?")[0]
+    if "wiki/File:" in url:
+        tail = unquote(url.split("wiki/File:")[1]).split("?")[0]
+    tail = re.sub(r"\.[a-z0-9]{2,4}$", "", tail)
+    return unquote(tail).replace("_", " ").strip()
+
+
+def download(url: str, dest: Path, timeout: int = 180) -> Path:
+    """Fetch a direct media URL. The caller records provenance separately."""
+    import subprocess
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(["curl", "-L", "-sS", "--max-time", str(timeout),
+                           "-o", str(dest), url], capture_output=True, text=True)
+    if proc.returncode != 0 or not dest.exists() or dest.stat().st_size < 1024:
+        raise media.ToolError(f"download failed: {(proc.stderr or '').strip()[:160]}")
+    return dest
+
+
+__all__ = ["add", "check", "for_shot", "load", "save", "summary", "SOURCES",
+           "KINDS", "title_from_url", "download"]

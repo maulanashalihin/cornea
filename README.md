@@ -54,9 +54,7 @@ The demo writes `examples/demo/work/` with two reports:
 |---|---|
 | `./rea survey VIDEO -o DIR` | Cuts (ffmpeg scene score), keyframes, dominant palette, flat-block/edge/noise features, a method hint per shot, rhythm (cuts/min, shot lengths), SHA-256 of the source |
 | `./rea plan SURVEY -o DIR` | `scene.json` scaffold: one Arteria scene per shot with the reference still and the real duration, plus `plan.json` and `REBUILD.md` |
-| `./rea asset search --type footage\|image\|music\|sfx --intent "..."` | Search licensed media through `blood-browser` |
-| `./rea asset resolve PAGE` | Direct media URLs and a licence hint from a result page |
-| `./rea asset fetch URL --kind ... --license ... --source ...` | Download a file and record its provenance |
+| `./rea asset fetch URL --kind ... --license ... --source ...` | Download a direct media URL and record its provenance |
 | `./rea asset add FILE ...` / `list` / `check` / `sources` | Record a local file, show the ledger, audit it, list pools |
 | `./rea videomd SURVEY -o DIR [--assets DIR]` | A [VIDEO.md](https://github.com/videomd/videomd) package: card, timeline, per-shot files, remake routes, material |
 | `./rea videomd --check DIR` | Structural check of a package (the official `videomd check` remains the authority) |
@@ -85,11 +83,32 @@ every `photo` shot is flagged `uncertain`.
 
 ## Media
 
-Footage, music and effects are found with `blood-browser`, not with provider
-APIs. It reads pages that render server-side: **Wikimedia Commons** (video,
-images, audio) and **Free Music Archive** (music search). Openverse result pages
-sit behind Cloudflare; Pixabay and Freesound need a real browser session — open
-those by hand, then record what you downloaded.
+Browsing is [blood-browser](https://github.com/blooplabs-ai/blood-browser)'s job.
+There is no provider API here and no crawler: you open a page, read the licence,
+download the file, and `rea` records the provenance.
+
+**Wikimedia Commons** (video, images, audio) renders server-side:
+
+```sh
+blood-browser eval --wait-for 'a[href*="/wiki/File:"]' \
+  --script "JSON.stringify([...document.querySelectorAll('a')]\
+    .map(a=>a.href).filter(h=>h.includes('/wiki/File:')).slice(0,10))" \
+  "https://commons.wikimedia.org/w/index.php?search=filetype%3Avideo+jakarta+traffic&title=Special%3ASearch&ns6=1"
+
+curl -L -o name.webm "https://commons.wikimedia.org/wiki/Special:Redirect/file/NAME.webm"
+```
+
+**Free Music Archive** for music beds:
+
+```sh
+blood-browser eval --script "JSON.stringify([...document.querySelectorAll('a')]\
+  .map(a=>a.href).filter(h=>/\/music\/[^/]+\/[^/]+\/[^/]+\/?$/.test(h)).slice(0,10))" \
+  "https://freemusicarchive.org/search?quicksearch=dark+tension"
+```
+
+**Pixabay, Freesound, Pexels** build results in JavaScript — drive them with
+`blood-browser agent --no-llm` (`/goto`, `/tree`, `/click`) or
+`blood-browser render --actions`, then record what you downloaded.
 
 Every file must carry a licence, a source and (for CC BY) an author before it
 can enter a render; `rea asset check` fails otherwise, and `rea videomd --assets`

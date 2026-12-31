@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — 2026-12-31
+
+Browsing is blood-browser's job, full stop.
+
+- **Removed** `rea asset search` and `rea asset resolve`. They wrapped
+  blood-browser in a three-site shortcut and hid the parts that matter: waiting
+  for JavaScript, clicking through to the file, reading the licence on the item
+  page.
+- `SKILL.md` and `README.md` now carry copy-paste blood-browser recipes for
+  Wikimedia Commons (headless, server-rendered), Free Music Archive (search) and
+  the JS catalogues (Pixabay, Freesound, Pexels) through `agent --no-llm` or
+  `render --actions`.
+- `rea asset` keeps only what a browser cannot do: `fetch`, `add`, `list`,
+  `check`, `sources` — licence, source, author, SHA-256, probe, audit.
+
 ## 0.3.0 — 2026-12-31
 
 Added the media half of the workflow, using blood-browser instead of provider
