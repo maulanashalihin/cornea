@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 — 2026-12-31
+
+Added the media half of the workflow, using blood-browser instead of provider
+APIs.
+
+- **`rea asset search`** — searches licensed media through `blood-browser` on
+  pages that render server-side (Wikimedia Commons for video, images and audio;
+  Free Music Archive for music). No API keys, no provider endpoints.
+- **`rea asset resolve`** — reads a result page for direct media URLs (including
+  Commons' `Special:Redirect/file` route) and guesses the licence from the page
+  text.
+- **`rea asset fetch` / `add` / `list` / `check` / `sources`** — an asset ledger:
+  licence, source, author, SHA-256, probe data. A file without a licence or a
+  source is refused, and CC BY entries need an author credit.
+- **`rea videomd --assets`** — writes `video/material.md` and a `material~` field
+  per shot, so licences travel with the analysis.
+- `rea doctor` now reports curl and blood-browser.
+- Tests cover the ledger, the refusal, and material reaching VIDEO.md.
+
 ## 0.2.0 — 2026-12-31
 
 Read the decomposition ideas in

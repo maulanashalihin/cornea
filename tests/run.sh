@@ -83,4 +83,33 @@ else
   echo "   (official videomd CLI not installed; structural check only)"
 fi
 
+echo "6. assets and material"
+mkdir -p "$work/assets"
+ffmpeg -hide_banner -v error -y -f lavfi -i "sine=frequency=220:duration=2" \
+  -c:a pcm_s16le "$work/bed.wav"
+"$root/rea" asset add "$work/bed.wav" --kind music --license "Pixabay licence" \
+  --source "https://pixabay.com/music/" -o "$work/assets" >/dev/null
+"$root/rea" asset add "$work/src.mp4" --kind footage --license "Pexels licence" \
+  --source "https://www.pexels.com/" --shot 1 -o "$work/assets" >/dev/null
+"$root/rea" asset check -o "$work/assets"
+if "$root/rea" asset add "$work/bed.wav" --kind music --license "" --source "" \
+     -o "$work/assets" >/dev/null 2>&1; then
+  echo "   expected an asset without licence to be refused" >&2
+  exit 1
+fi
+python3 - "$work/assets/assets.json" <<'PY'
+import json, sys
+doc = json.load(open(sys.argv[1]))
+assert len(doc["entries"]) == 2, doc["entries"]
+assert {e["kind"] for e in doc["entries"]} == {"music", "footage"}
+print("   ledger ok:", len(doc["entries"]), "assets")
+PY
+"$root/rea" videomd "$work/survey" -o "$work/pkg-assets" --name assets-demo \
+  --assets "$work/assets" >/dev/null
+grep -q "material~ footage" "$work/pkg-assets/video/timeline.md"
+test -f "$work/pkg-assets/video/material.md"
+"$root/rea" videomd --check "$work/pkg-assets" >/dev/null
+if command -v videomd >/dev/null; then videomd check "$work/pkg-assets"; fi
+echo "   material ok: ledger reaches VIDEO.md"
+
 echo "all tests passed"

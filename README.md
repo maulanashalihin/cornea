@@ -29,6 +29,8 @@ source.mp4 ──survey──▶ shots · keyframes · palette · motion · meth
 
 - `ffmpeg` and `ffprobe` on PATH
 - [Arteria](https://github.com/regueiroangel/arteria#install) for rendering
+- `curl` to download media, and [blood-browser](https://github.com/blooplabs-ai/blood-browser)
+  to search for it (both optional — the rest works without them)
 - Python 3.10+ (standard library only — no pip install)
 
 ## Quickstart
@@ -52,7 +54,11 @@ The demo writes `examples/demo/work/` with two reports:
 |---|---|
 | `./rea survey VIDEO -o DIR` | Cuts (ffmpeg scene score), keyframes, dominant palette, flat-block/edge/noise features, a method hint per shot, rhythm (cuts/min, shot lengths), SHA-256 of the source |
 | `./rea plan SURVEY -o DIR` | `scene.json` scaffold: one Arteria scene per shot with the reference still and the real duration, plus `plan.json` and `REBUILD.md` |
-| `./rea videomd SURVEY -o DIR` | A [VIDEO.md](https://github.com/videomd/videomd) package: card, timeline, per-shot files, remake routes |
+| `./rea asset search --type footage\|image\|music\|sfx --intent "..."` | Search licensed media through `blood-browser` |
+| `./rea asset resolve PAGE` | Direct media URLs and a licence hint from a result page |
+| `./rea asset fetch URL --kind ... --license ... --source ...` | Download a file and record its provenance |
+| `./rea asset add FILE ...` / `list` / `check` / `sources` | Record a local file, show the ledger, audit it, list pools |
+| `./rea videomd SURVEY -o DIR [--assets DIR]` | A [VIDEO.md](https://github.com/videomd/videomd) package: card, timeline, per-shot files, remake routes, material |
 | `./rea videomd --check DIR` | Structural check of a package (the official `videomd check` remains the authority) |
 | `./rea verify ORIGINAL CANDIDATE -o DIR` | Per-frame SSIM and PSNR, worst six frames, duration and fps deltas; exit 1 on fail |
 | `./rea doctor` | Checks the tools it needs |
@@ -76,6 +82,23 @@ exactly three calls:
 `photo` is deliberately blunt: pixels cannot separate a filmed room from a 3D
 render or an AI clip. The hint is a prior for the agent, not a verdict, and
 every `photo` shot is flagged `uncertain`.
+
+## Media
+
+Footage, music and effects are found with `blood-browser`, not with provider
+APIs. It reads pages that render server-side: **Wikimedia Commons** (video,
+images, audio) and **Free Music Archive** (music search). Openverse result pages
+sit behind Cloudflare; Pixabay and Freesound need a real browser session — open
+those by hand, then record what you downloaded.
+
+Every file must carry a licence, a source and (for CC BY) an author before it
+can enter a render; `rea asset check` fails otherwise, and `rea videomd --assets`
+lists the whole ledger in `video/material.md`.
+
+Music beds are **fetched**, not synthesised: bloodsynth is a sound-design
+instrument and makes poor background music. Sound effects are the other way
+round — generate them locally with bloodsynth when a build exists, otherwise
+take CC0 effects.
 
 ## How a pass is decided
 
@@ -111,9 +134,9 @@ videomd check work/videomd      # conforms to VIDEO.md 1
 
 ```
 rea                 CLI (doctor, survey, plan, videomd, verify)
-rea_lib/            ffmpeg helpers, features, survey, plan, videomd, verify
+rea_lib/            ffmpeg helpers, features, survey, plan, assets, browse, videomd, verify
 examples/demo/      generated source + authored scene + run.sh
-tests/run.sh        survey, verify, a rejected candidate, the scaffold, the package
+tests/run.sh        survey, verify, a rejected candidate, the scaffold, the package, the ledger
 SKILL.md            agent playbook
 ```
 
@@ -125,8 +148,8 @@ bash tests/run.sh
 
 Runs offline on generated media: survey finds three cuts and calls all three
 shots `graphics`, the authored scene passes at SSIM 0.998, a black candidate is
-rejected, the scaffold keeps the source duration, and the VIDEO.md package
-conforms.
+rejected, the scaffold keeps the source duration, the VIDEO.md package conforms,
+and the asset ledger refuses a file without a licence.
 
 ## Credits
 
@@ -134,6 +157,8 @@ conforms.
 - The workflow and the VIDEO.md package follow [rea-video](https://github.com/JuneYaooo/rea-video)
   by JuneYaooo (Apache-2.0) and the [videomd](https://github.com/videomd/videomd)
   format. The measurement code here is independent.
+- Media search runs on [blood-browser](https://github.com/blooplabs-ai/blood-browser);
+  the sources are credited in `./rea asset sources` with their licence terms.
 - `ffmpeg` is LGPL/GPL depending on the build.
 
 ## License

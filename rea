@@ -10,25 +10,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rea_lib import media                       # noqa: E402
+from rea_lib import assets as assets_lib        # noqa: E402
+from rea_lib import browse as browse_lib        # noqa: E402
 from rea_lib import plan as plan_lib            # noqa: E402
 from rea_lib import videomd as videomd_lib      # noqa: E402
 from rea_lib.survey import survey as run_survey  # noqa: E402
 from rea_lib.verify import compare as run_compare  # noqa: E402
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def cmd_doctor(args) -> int:
     print(f"rea-arteria {VERSION}")
     ok = True
-    for tool in ("ffmpeg", "ffprobe", "arteria"):
+    for tool in ("ffmpeg", "ffprobe", "arteria", "curl", "blood-browser"):
         path = __import__("shutil").which(tool)
         if path:
             print(f"  ok   {tool:8s} {path}")
         else:
-            ok = tool != "ffmpeg" and tool != "ffprobe"
-            print(f"  {'warn' if ok else 'fail'} {tool:8s} not found"
-                  + ("  (only needed to render)" if tool == "arteria" else ""))
+            optional = tool in ("arteria", "curl", "blood-browser")
+            ok = ok and optional
+            note = {"arteria": "  (only needed to render)",
+                    "curl": "  (only needed to fetch media)",
+                    "blood-browser": "  (only needed to search media)"}.get(tool, "")
+            print(f"  {'warn' if optional else 'fail'} {tool:13s} not found{note}")
     if not ok:
         print("install ffmpeg (brew install ffmpeg / apt install ffmpeg)")
     return 0 if ok else 1
@@ -95,6 +100,89 @@ def cmd_plan(args) -> int:
     return 0
 
 
+def cmd_asset(args) -> int:
+    root = Path(getattr(args, "out", ".") or ".")
+    if args.asset_command == "sources":
+        kinds = [args.type] if args.type else list(assets_lib.SOURCES)
+        q = args.intent or "waves"
+        for kind in kinds:
+            print(f"{kind}:")
+            for name, url, licence in assets_lib.SOURCES[kind]:
+                where = url.replace("{q}", q.replace(" ", "+")) if url != "local" and url != "bloodsynth" else url
+                print(f"  {name:26s} {where}")
+                print(f"  {'':26s} {licence}")
+        print("\nBrowse with blood-browser, download the file, then record it with")
+        print("  ./rea asset add FILE --kind music --license 'CC BY 4.0' --author '...' --source URL")
+        return 0
+    if args.asset_command == "search":
+        try:
+            rows = browse_lib.search(args.type, args.intent, args.site, args.limit)
+        except media.ToolError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(rows, indent=2))
+        else:
+            for r in rows:
+                print(f"  {r['site']:16s} {r['title'][:56]}")
+                print(f"  {'':16s} {r['page']}")
+            print("\nopen one with `./rea asset resolve PAGE`, then fetch and record it")
+        return 0
+    if args.asset_command == "resolve":
+        try:
+            doc = browse_lib.resolve(args.page)
+        except media.ToolError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(doc, indent=2))
+        else:
+            print(f"{doc['title']}")
+            print(f"  licence guess: {doc['license_guess'] or 'unknown — read the page'}")
+            for m in doc["media"]:
+                print(f"  media: {m}")
+            print(f"  excerpt: {doc['excerpt'][:220]}")
+        return 0
+    if args.asset_command == "fetch":
+        try:
+            tmp = Path(args.out) / ".incoming"
+            tmp.mkdir(parents=True, exist_ok=True)
+            name = browse_lib.title_from_url(args.url) or "asset"
+            suffix = Path(args.url.split("?")[0]).suffix or ".bin"
+            local = browse_lib.download(args.url, tmp / (assets_lib.slug(name) + suffix))
+            entry = assets_lib.add(root, local, args.kind, args.license, args.source,
+                                   args.title or name, args.author or "", args.shot)
+            local.unlink(missing_ok=True)
+        except media.ToolError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        print(f"recorded {entry['file']} · {entry['kind']} · {entry['license']}")
+        return 0
+    if args.asset_command == "add":
+        try:
+            entry = assets_lib.add(root, Path(args.file), args.kind, args.license,
+                                   args.source, args.title or "", args.author or "", args.shot)
+        except media.ToolError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        print(f"recorded {entry['file']} · {entry['kind']} · {entry['license']}")
+        return 0
+    if args.asset_command == "list":
+        print(assets_lib.summary(root))
+        return 0
+    if args.asset_command == "check":
+        errs = assets_lib.check(root)
+        if errs:
+            for e in errs:
+                print(f"  error: {e}", file=sys.stderr)
+            return 1
+        doc = assets_lib.load(root)
+        print(f"{root}: {len(doc['entries'])} assets, all licensed and attributed")
+        return 0
+    print("unknown asset command", file=sys.stderr)
+    return 2
+
+
 def cmd_videomd(args) -> int:
     if args.check:
         errs = videomd_lib.check(Path(args.check))
@@ -108,7 +196,8 @@ def cmd_videomd(args) -> int:
     if not (src / "survey.json").exists():
         print(f"{src} has no survey.json — run rea survey first", file=sys.stderr)
         return 2
-    doc = videomd_lib.write(src, Path(args.out), args.name)
+    doc = videomd_lib.write(src, Path(args.out), args.name,
+                            Path(args.assets) if args.assets else None)
     print(f"wrote {Path(args.out) / 'VIDEO.md'} · {doc['shots']} shots · name {doc['name']}")
     return 0
 
@@ -144,8 +233,47 @@ def main() -> int:
     p.add_argument("survey", nargs="?")
     p.add_argument("-o", "--out")
     p.add_argument("--name", help="package name (lowercase-hyphen)")
+    p.add_argument("--assets", metavar="DIR", help="asset ledger to include as material.md")
     p.add_argument("--check", metavar="DIR", help="check an existing package")
     p.set_defaults(func=cmd_videomd)
+
+    p = sub.add_parser("asset", help="record, list and check footage, music and sfx provenance")
+    asp = p.add_subparsers(dest="asset_command", required=True)
+    a = asp.add_parser("add", help="copy a file into the ledger with its licence and source")
+    a.add_argument("file")
+    a.add_argument("--kind", required=True, choices=assets_lib.KINDS)
+    a.add_argument("--license", required=True)
+    a.add_argument("--source", required=True)
+    a.add_argument("--title")
+    a.add_argument("--author")
+    a.add_argument("--shot", type=int)
+    a.add_argument("-o", "--out", default="assets")
+    a = asp.add_parser("search", help="search media through blood-browser")
+    a.add_argument("--type", required=True, choices=["footage", "image", "music", "sfx"])
+    a.add_argument("--intent", required=True)
+    a.add_argument("--site", help="freemusicarchive, openverse, commons")
+    a.add_argument("--limit", type=int, default=8)
+    a.add_argument("--json", action="store_true")
+    a = asp.add_parser("resolve", help="read a result page: media URLs and licence hint")
+    a.add_argument("page")
+    a.add_argument("--json", action="store_true")
+    a = asp.add_parser("fetch", help="download a media URL and record its provenance")
+    a.add_argument("url")
+    a.add_argument("--kind", required=True, choices=assets_lib.KINDS)
+    a.add_argument("--license", required=True)
+    a.add_argument("--source", required=True)
+    a.add_argument("--title")
+    a.add_argument("--author")
+    a.add_argument("--shot", type=int)
+    a.add_argument("-o", "--out", default="assets")
+    a = asp.add_parser("list", help="show the ledger")
+    a.add_argument("-o", "--out", default="assets")
+    a = asp.add_parser("check", help="every asset needs a licence, a source and a file")
+    a.add_argument("-o", "--out", default="assets")
+    a = asp.add_parser("sources", help="where to browse for licensed media")
+    a.add_argument("--type", choices=list(assets_lib.SOURCES))
+    a.add_argument("--intent", help="words to put in the search URL")
+    p.set_defaults(func=cmd_asset)
 
     p = sub.add_parser("verify", help="frame-by-frame SSIM/PSNR against the source")
     p.add_argument("original")

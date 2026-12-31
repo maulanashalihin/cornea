@@ -118,7 +118,23 @@ are marked uncertain — open them and look before planning a rebuild.
     return body
 
 
-def timeline(survey: dict) -> str:
+MATERIAL = {"footage": "footage", "image": "still image", "music": "music bed",
+            "sfx": "sound effect", "voice": "synthetic voice"}
+
+
+def material_text(entries: list[dict]) -> str:
+    if not entries:
+        return ""
+    names = []
+    for e in entries:
+        label = MATERIAL.get(e["kind"], e["kind"])
+        if label not in names:
+            names.append(label)
+    return ", ".join(names)
+
+
+def timeline(survey: dict, by_shot: dict[int, list[dict]] | None = None) -> str:
+    by_shot = by_shot or {}
     lines = []
     for s in survey["shots"]:
         made = ID[s["method"]["method"]]
@@ -129,6 +145,9 @@ def timeline(survey: dict) -> str:
         ]
         if s["method"].get("uncertain"):
             parts.append("flag method needs eyes")
+        mt = material_text(by_shot.get(s["index"], []))
+        if mt:
+            parts.append(f"material~ {safe(mt)}")
         lines.append(f"#{s['index']:02d} {s['start']:.2f}-{s['end']:.2f} | "
                      + " | ".join(parts))
     block = "\n".join(lines)
@@ -146,9 +165,12 @@ tokens: {tokens(block)}
     return head
 
 
-def shot_file(survey: dict, shot: dict, name: str) -> str:
+def shot_file(survey: dict, shot: dict, name: str,
+              entries: list[dict] | None = None) -> str:
     m = shot["method"]
     f = shot["features"]
+    entries = entries or []
+    real = any(e["kind"] in ("footage", "image") for e in entries)
     flags = "[uncertain, low_confidence]" if m.get("uncertain") else "[uncertain]"
     body = f"""## Seen
 
@@ -178,8 +200,34 @@ inferred:
   made: {ID[m['method']]}
   p: {m['p']}
   decided_by: tools
-  real_material: {'true' if m['method'] == 'photo' else 'false'}
+  real_material: {'true' if (real or m['method'] == 'photo') else 'false'}
 flags: {flags}
+tokens: {tokens(body)}
+---
+
+{body}"""
+
+
+def material_file(all_assets: list[dict]) -> str:
+    rows = []
+    for e in all_assets:
+        shot = f"{e['shot']:02d}" if e.get("shot") else "—"
+        rows.append(f"| {shot} | {e['kind']} | {Path(e['file']).name} | {e['license']} | {e['source']} |")
+    body = f"""# Material
+
+Every file below is recorded in the asset ledger with its licence and origin.
+Nothing in the package is unattributed; CC BY entries carry an author credit.
+
+| Shot | Kind | File | Licence | Source |
+|---|---|---|---|---|
+{chr(10).join(rows)}
+
+Music and sound effects are not synthesised by this tool. Footage and stills are
+sourced or supplied; generated media is labelled as such.
+"""
+    return f"""---
+videomd: 1
+part: x-material
 tokens: {tokens(body)}
 ---
 
@@ -214,14 +262,25 @@ tokens: {tokens(body)}
 {body}"""
 
 
-def write(survey_dir: Path, out_dir: Path, name: str | None = None) -> dict:
+def write(survey_dir: Path, out_dir: Path, name: str | None = None,
+          assets: Path | None = None) -> dict:
     survey = json.loads((survey_dir / "survey.json").read_text())
     name = slug(name or Path(survey["source"]["path"]).stem)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "video" / "shots").mkdir(parents=True, exist_ok=True)
 
-    tl = timeline(survey)
-    shot_files = {f"{s['index']:02d}.md": shot_file(survey, s, name) for s in survey["shots"]}
+    entries: list[dict] = []
+    if assets is not None:
+        from . import assets as assets_lib
+        entries = assets_lib.load(assets)["entries"]
+    by_shot: dict[int, list[dict]] = {}
+    for e in entries:
+        if e.get("shot"):
+            by_shot.setdefault(int(e["shot"]), []).append(e)
+
+    tl = timeline(survey, by_shot)
+    shot_files = {f"{s['index']:02d}.md": shot_file(survey, s, name, by_shot.get(s["index"]))
+                  for s in survey["shots"]}
     rm = remake_file(survey)
 
     map_lines = [
@@ -229,11 +288,17 @@ def write(survey_dir: Path, out_dir: Path, name: str | None = None) -> dict:
         f"video/remake.md | {tokens(rm)} | Remake routes · how each shot can be rebuilt",
         f"video/shots/*.md | {tokens(next(iter(shot_files.values())))} | Per-shot detail · checking one shot",
     ]
+    mat = ""
+    if entries:
+        mat = material_file(entries)
+        map_lines.append(f"video/material.md | {tokens(mat)} | Material · every file, its licence and origin")
     doc = (card(survey, name) + overview(name, survey) + "```videomd-map\n"
            + "\n".join(map_lines) + "\n```\n")
     (out_dir / "VIDEO.md").write_text(doc)
     (out_dir / "video" / "timeline.md").write_text(tl)
     (out_dir / "video" / "remake.md").write_text(rm)
+    if mat:
+        (out_dir / "video" / "material.md").write_text(mat)
     for fname, text in shot_files.items():
         (out_dir / "video" / "shots" / fname).write_text(text)
     return {"package": str(out_dir), "name": name, "shots": len(shot_files)}
@@ -335,12 +400,14 @@ def check(root: Path) -> list[str]:
             path = bits[0]
             if path.startswith("/") or ".." in Path(path).parts:
                 errs.append(f"map path must be relative: {path}")
-            for key in ("video/timeline.md", "video/remake.md"):
-                if path == key:
-                    covered.add(key)
             if "*" in path:
-                covered.update(str(p.relative_to(root)) for p in root.glob(path))
-            elif not (root / path).exists():
+                matches = [str(p.relative_to(root)) for p in root.glob(path)]
+                if not matches:
+                    errs.append(f"map pattern matches nothing: {path}")
+                covered.update(matches)
+            elif (root / path).exists():
+                covered.add(path)
+            else:
                 errs.append(f"map path missing: {path}")
         for p in (root / "video").rglob("*.md"):
             rel = str(p.relative_to(root))
