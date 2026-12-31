@@ -1,6 +1,6 @@
 ---
 name: cornea
-description: Read a local video, rebuild it as an editable Arteria scene, find real footage/music/effects with blood-browser, measure the result frame by frame, and write a VIDEO.md package. Recipes only — no wrapper CLI.
+description: Read a local video, remake or redesign it as an editable Arteria scene, find licensed footage/music/effects with blood-browser, measure the result, and write a VIDEO.md package. Recipes only — no wrapper CLI.
 ---
 
 # Cornea
@@ -49,11 +49,29 @@ the first thing to check when pages do not settle or selectors find nothing.
 - The reference is flat motion graphics: colour fields, type, bars, charts,
   maps, simple shapes, hard cuts.
 - The result must stay editable (timing, colour, copy), not be a pixel copy.
+- The brief is a redesign: keep the script and timing, replace the visual system
+  (then SSIM is not the metric).
 - The film needs real footage, music or effects, with licences you can audit.
 - You need a number that says how close the remake is, per frame.
 
 Do not use it for live action, faces, textures, or anything that must match
 compressed source pixels. Draw what the scene *is*, not what the encoder left.
+
+## Two jobs, two contracts
+
+Write the contract before the first frame.
+
+| Job | What "done" means | How you prove it |
+|---|---|---|
+| **Remake** | the reference is the target | SSIM/PSNR, duration, worst frames |
+| **Redesign** | same script and timing, new visual system | scene durations, cut list, audio (if kept), legibility, provenance |
+
+A low SSIM in a redesign is the point, not a failure. Reporting it as a quality
+number is a category error. If the audio is fixed, stream-copy it and prove it
+with MD5; do not remix "just in case".
+
+Field notes from a real 18-scene rebuild — what broke, what `check` cannot see,
+and the delivery checklist — are in [LESSONS.md](LESSONS.md).
 
 ## Make it or fetch it
 
@@ -65,6 +83,12 @@ compressed source pixels. Draw what the scene *is*, not what the encoder left.
 | Sound effects, foley | **Generate** with bloodsynth when a build exists, else fetch CC0 |
 | Voice | Synthesise, and disclose it. Cloning a person needs consent |
 | Logos, brand marks | The real file or nothing |
+| Photo plates | **Fetch, crop, duotone.** Record the derivative, not the download |
+| Derived files | Keep them under `assets/`; the ledger hashes the file that rendered |
+
+A paper-and-type system with no real visual is still a slide deck. Plan one real
+visual per major beat — full-bleed cover, wide banner, portrait inset, split —
+before sizing type.
 
 Every file that enters a render gets an entry in `assets/assets.json`; the audit
 below fails otherwise.
@@ -163,16 +187,33 @@ Sites that build results in JavaScript (Pixabay, Freesound, Pexels) are driven
 with `blood-browser agent --no-llm` (`/goto`, `/tree`, `/click`) or
 `blood-browser render --url URL --actions '[{"wait_for":"selector"}]'`.
 
+**Read the file page, not the search snippet.** Check for a camera watermark, a
+"no freedom of panorama" warning, and the actual licence line. Prefer public
+domain or CC BY; CC BY-SA is usable when the adaptation is disclosed. Crop
+watermarks out and re-check the crop — a phone stamp in the corner survives every
+colour treatment.
+
+**Check the subject at the final crop.** A jetty cropped to water reads as a
+lake; an industrial park cropped to roofs loses its cranes. Render the frame and
+look, not the thumbnail. Seven plates across eighteen scenes is enough if every
+data-heavy beat has one.
+
 ### 4. Record provenance
 
 `assets/assets.json` is the ledger — start from `templates/assets.json`:
 
 ```json
-{"file":"footage/x.mp4","kind":"footage","title":"…","author":"…",
- "license":"CC BY 4.0","source":"https://…/item","sha256":"…",
- "bytes":123,"added":"2026-01-01","shot":3,
- "probe":{"width":1920,"height":1080,"fps":30,"duration":4.5}}
+{"file":"plates/final/jetty.jpg","kind":"image","title":"…","author":"…",
+ "license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/",
+ "source":"https://…/item","sha256":"…","bytes":123,"added":"2026-01-01",
+ "scenes":["nikel"],"adapted":"crop + duotone",
+ "probe":{"width":1920,"height":1080}}
 ```
+
+Hash the **rendered derivative**, not the original download. `scenes` routes the
+file and `adapted` records what changed. A crop or duotone is an adaptation: a
+CC BY-SA plate stays BY-SA and keeps its author and licence on screen. Public
+domain still gets an institutional credit.
 
 Hash it (`shasum -a 256 FILE` on macOS, `sha256sum FILE` on Linux) and audit:
 
@@ -186,6 +227,9 @@ Exit 1 means something is unattributed: fix it before rendering. CC BY entries
 need an author; footage needs a `shot` so it can be routed.
 
 ### 5. Measure
+
+**Redesign?** Skip SSIM and PSNR. The contract is timing, audio, cut list and
+legibility. Still run the duration check and the QA below.
 
 ```sh
 ffmpeg -v error -y -i SOURCE.mp4 -i work/remake.mp4 -lavfi \
@@ -209,8 +253,21 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 SOURCE.mp4
 ffprobe -v error -show_entries format=duration -of csv=p=0 work/remake.mp4
 ```
 
-Pass when **mean SSIM ≥ 0.90**, `|duration delta| ≤ 1.5 frames`, and the worst
-frames are explainable. Read `min`, not just the mean.
+In a remake, pass when **mean SSIM ≥ 0.90**, `|duration delta| ≤ 1.5 frames`, and
+the worst frames are explainable. Read `min`, not just the mean.
+
+**QA that `check` cannot do.** `arteria check` sees frame edges, small text and
+some layer overlaps. It does **not** see text-on-text or text-on-image
+collisions. Render the busiest frame of every scene — not the midpoint — and
+look. `arteria boxes --at T` gives the exact pixel box when a line is close to an
+edge. For a full delivery also:
+
+- sample after each transition; a `push-up` still shows the old scene at +0.06s;
+- downscale the sheet to phone width and read the smallest line;
+- run `blackdetect` and a cut list; map each hard cut to a scene start;
+- if audio is preserved, compare audio MD5 and loudness, not just duration;
+- make the contact sheet include the last scene (a `while read` loop skips a
+  final line without a trailing newline).
 
 ### 6. Package
 
@@ -223,8 +280,9 @@ uv run --with videomd --quiet videomd check PACKAGE     # or: pipx run videomd c
 
 ## Reading the numbers
 
-- **SSIM** is the headline. Matching flat graphics sit above 0.97; 0.90–0.95
-  usually means a shape, a colour or a few frames of timing are off.
+- **SSIM** is the headline in a remake. Matching flat graphics sit above 0.97;
+  0.90–0.95 usually means a shape, a colour or a few frames of timing are off.
+  In a redesign it is not a metric.
 - **PSNR** punishes colour that is close but not equal. Low PSNR with high SSIM
   means "same picture, different paint" — check the palette.
 - **A drifting duration is a fail** even when every frame scores well.
@@ -239,6 +297,7 @@ uv run --with videomd --quiet videomd check PACKAGE     # or: pipx run videomd c
 - Constant frame rate; a 29.97/23.976 source is rounded, so say so.
 - Built-in Latin fonts only; no emoji, no RTL, no `.otf`.
 - Browsing is only as good as the pages blood-browser can render.
+- `check` does not see text-on-text or text-on-image collisions; frames do.
 
 ## A worked example
 
@@ -249,6 +308,12 @@ prints.
 
 ## Reporting
 
-Give the shot count, the method split, mean and minimum SSIM, PSNR, the duration
-delta, the worst moments with their times, and the media used with licences.
+**Name the contract first.** For a remake, give the shot count, method split,
+mean and minimum SSIM, PSNR, duration delta, worst moments with their times, and
+media with licences. For a redesign, give scene count, duration and cut match,
+audio proof if preserved, legibility checks, and media with licences — and do not
+present SSIM as a score.
+
 Name the shots that carry the debt. Never call a drawn approximation exact.
+When something nearly shipped broken, add it to [LESSONS.md](LESSONS.md) so the
+next run starts further ahead.

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0 — 2026-12-31
+
+Field notes from a real 3:25, 18-scene rebuild: same narration, new visual
+system, seven licensed photo plates.
+
+- **Two contracts.** A remake is scored with SSIM; a redesign is not. SKILL.md
+  now says which proof belongs to which job, and reporting names the contract.
+- **Photo plates are first-class.** Plan one real visual per major beat before
+  sizing type; read the file page (watermark, no-FoP, licence), crop, duotone,
+  and hash the rendered derivative.
+- **Duotone recipe** (ink-on-paper via `format=gray,eq,lutrgb`) and the rule that
+  plate borders start with the image.
+- **QA `check` cannot do:** text-on-text / text-on-image collisions, transitions
+  at +0.06s, phone-width legibility, `blackdetect`, cut mapping.
+- **Audio-preservation mux:** trim picture in its own pass, then copy both
+  streams; never `-frames:v` or `-shortest` on the mux, and prove it with MD5.
+- `LESSONS.md`: contracts, plate cropping, typography metrics, timing, contact
+  sheet traps, provenance, delivery checklist.
+- Verified on the rebuild: 0 warnings, 6,146 picture frames / 204.97s audio,
+  audio MD5 and loudness unchanged.
+
 ## 1.2.0 — 2026-12-31
 
 - **Tool versions are part of the recipe.** SKILL.md now opens with a

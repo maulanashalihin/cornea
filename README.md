@@ -1,6 +1,6 @@
 # Cornea
 
-Read a video, rebuild it as an editable [Arteria](https://github.com/regueiroangel/arteria)
+Read a video, remake or redesign it as an editable [Arteria](https://github.com/regueiroangel/arteria)
 scene, find real footage/music/effects with [blood-browser](https://github.com/context-dot-dev/blood-browser),
 and measure the result frame by frame.
 
@@ -12,9 +12,18 @@ and read.
 ```
 SKILL.md      the loop: read → draw → fetch → record → measure → package
 SOURCES.md    54 media pools with licences and how to reach each one
+LESSONS.md    field notes from a real rebuild + delivery checklist
 templates/    scene.json, assets.json, VIDEO.md, timeline and shot files
 examples/demo generates a clip and walks the whole loop
 ```
+
+## Two contracts
+
+A **remake** is measured against the reference: SSIM, PSNR, duration. A
+**redesign** keeps the script and timing but replaces the visual system; SSIM is
+not a score there — scene durations, cut times, audio (if preserved), legibility
+and provenance are. Write the contract first; `LESSONS.md` has the traps and the
+delivery checklist.
 
 ## What it does, in six commands
 
