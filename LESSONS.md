@@ -5,6 +5,11 @@ same audio, a completely new visual system, and seven licensed photo plates.
 These are the things that cost time or nearly shipped broken. They are rules, not
 a diary.
 
+**Scope.** This is a case study, not a required workflow. Use it for a full
+editorial rebuild; a 15-second flat remake needs almost none of it. The rules for
+collisions, timing, muxing and provenance apply everywhere. The paper, photo and
+duotone choices are one example of a visual system, not Cornea's house style.
+
 ## 1. Write the contract before you draw
 
 A Cornea job is one of two things:

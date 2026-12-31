@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.1 — 2026-12-31
+
+- **No house style.** SKILL.md now says the visual system comes from the
+  reference or the brief. The paper/duotone system is one example, not a default;
+  a flat reference can stay flat.
+- Photo plates are conditional ("only when the shot needs real material"), not a
+  requirement.
+- `LESSONS.md` is marked as a case study with a scope note; its collision, timing,
+  mux and provenance rules still apply to every job.
+- Removed the last `rea` naming remnant: "there is no wrapper CLI".
+
 ## 1.3.0 — 2026-12-31
 
 Field notes from a real 3:25, 18-scene rebuild: same narration, new visual

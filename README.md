@@ -12,7 +12,7 @@ and read.
 ```
 SKILL.md      the loop: read → draw → fetch → record → measure → package
 SOURCES.md    54 media pools with licences and how to reach each one
-LESSONS.md    field notes from a real rebuild + delivery checklist
+LESSONS.md    case study from a real rebuild + delivery checklist
 templates/    scene.json, assets.json, VIDEO.md, timeline and shot files
 examples/demo generates a clip and walks the whole loop
 ```
@@ -25,7 +25,7 @@ not a score there — scene durations, cut times, audio (if preserved), legibili
 and provenance are. Write the contract first; `LESSONS.md` has the traps and the
 delivery checklist.
 
-## What it does, in six commands
+## What it does, in five commands
 
 ```sh
 # 1. read the source: size, fps, cuts, colours
@@ -51,8 +51,10 @@ ffmpeg -v error -y -i source.mp4 -i remake.mp4 -lavfi \
 awk -F'All:' '{s+=$2;n++} END{printf "mean SSIM %.4f\n", s/n}' ssim.log
 ```
 
-Full details, including the worst-frame pass and the provenance audit, are in
-`SKILL.md`.
+For a **redesign**, stop before the SSIM step: the read/draw commands are the
+same, but the proof is scene durations, cut times, audio (if kept) and
+legibility. Full details, including the worst-frame pass and the provenance
+audit, are in `SKILL.md`.
 
 ## Before you browse
 

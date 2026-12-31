@@ -5,12 +5,12 @@ description: Read a local video, remake or redesign it as an editable Arteria sc
 
 # Cornea
 
-One video in; a measured remake and an open analysis out. The tools are the ones
+One video in; a remake or a redesign, and an open analysis out. The tools are the ones
 that already exist: `ffmpeg` reads and measures, [Arteria](https://github.com/regueiroangel/arteria)
 draws, [blood-browser](https://github.com/context-dot-dev/blood-browser) browses,
 [`videomd`](https://github.com/videomd/videomd) checks the package.
 
-There is no `rea` command. Every step below is a command you run and read.
+There is no wrapper CLI. Every step below is a command you run and read.
 
 ## Before the first browse: check the tools
 
@@ -71,7 +71,16 @@ number is a category error. If the audio is fixed, stream-copy it and prove it
 with MD5; do not remix "just in case".
 
 Field notes from a real 18-scene rebuild — what broke, what `check` cannot see,
-and the delivery checklist — are in [LESSONS.md](LESSONS.md).
+and the delivery checklist — are in [LESSONS.md](LESSONS.md). They are a case
+study, not a required workflow.
+
+## No house style
+
+Cornea does not have a look. The visual system comes from the reference or the
+brief: a faithful remake reproduces the source's own palette, type and material
+mix; a redesign may invent one. The paper-and-ink system in `LESSONS.md` is one
+worked example, not a default. A flat motion-graphics reference can stay flat —
+do not bolt on photographs just because this skill knows how to fetch them.
 
 ## Make it or fetch it
 
@@ -83,12 +92,13 @@ and the delivery checklist — are in [LESSONS.md](LESSONS.md).
 | Sound effects, foley | **Generate** with bloodsynth when a build exists, else fetch CC0 |
 | Voice | Synthesise, and disclose it. Cloning a person needs consent |
 | Logos, brand marks | The real file or nothing |
-| Photo plates | **Fetch, crop, duotone.** Record the derivative, not the download |
+| Photo plates | **Only when the shot needs real material.** Fetch, crop, record the derivative |
 | Derived files | Keep them under `assets/`; the ledger hashes the file that rendered |
 
-A paper-and-type system with no real visual is still a slide deck. Plan one real
-visual per major beat — full-bleed cover, wide banner, portrait inset, split —
-before sizing type.
+An editorial redesign with no real visual can read as a slide deck: plan one
+real visual per major beat — full-bleed cover, wide banner, portrait inset,
+split — before sizing type. A faithful remake of flat graphics should stay flat
+and follow the reference's own material mix.
 
 Every file that enters a render gets an entry in `assets/assets.json`; the audit
 below fails otherwise.
@@ -195,8 +205,8 @@ colour treatment.
 
 **Check the subject at the final crop.** A jetty cropped to water reads as a
 lake; an industrial park cropped to roofs loses its cranes. Render the frame and
-look, not the thumbnail. Seven plates across eighteen scenes is enough if every
-data-heavy beat has one.
+look, not the thumbnail. How many plates is enough depends on the cut; in one
+18-scene editorial rebuild, seven carried every data-heavy beat.
 
 ### 4. Record provenance
 
